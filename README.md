@@ -190,4 +190,4 @@ Le profil `production` désactive le contenu d'exemple : les personnes démarren
 - Mots de passe : empreinte PBKDF2-HMAC-SHA256, tentatives limitées.
 - Coffre-fort : verrou (Face ID, empreinte, code ou mot de passe), documents chiffrés, captures d'écran bloquées.
 - Navigateur privé : https uniquement, aucune trace conservée, sites de la liste ou liens enregistrés seulement.
-- `npm audit` : 0 vulnérabilité connue à la date de livraison.
+- Dépendances : au 7 décembre 2026, `npm audit` ne signale aucune vulnérabilité connue pour l'application, `server/` et `supabase/` (y compris les paquets npm de la fonction Edge). Ce résultat dépend de la base d'alertes du moment : relancez `npm audit` dans chaque dossier avant une livraison.
