@@ -196,6 +196,29 @@ un hôte local (Mailpit). Puis déployez la fonction (`verify_jwt = true`) :
 npx supabase@3.2.0 functions deploy emergency-alert --remote=VOTRE_PROJECT_REF --use-api
 ```
 
+#### Essai local de bout en bout de l’alerte
+
+`tests/emergency-alert-local.mjs` vérifie sur la pile locale, avec Mailpit et des
+comptes fictifs supprimés à la fin : demande sans échéance, refus d’un autre compte
+(404), e-mail reçu par le propriétaire sans le motif, délai de 48 heures compté
+depuis l’envoi puis 24 heures d’accès, pas de second e-mail, documents refusés
+pendant le délai ; puis échec SMTP simulé en arrêtant le conteneur Mailpit
+(502, statut `alert_failed`, documents refusés même dix jours après la demande)
+et nouvel essai réussi. La CI l’exécute après les e-mails à code.
+
+```sh
+cd supabase
+npx supabase@3.2.0 start
+printf '%s\n' LIORA_ALERT_SMTP_HOST=inbucket LIORA_ALERT_SMTP_PORT=1025 \
+  LIORA_ALERT_SMTP_SECURITY=none LIORA_ALERT_SMTP_SENDER=no-reply@liora.test > functions/.env
+npx supabase@3.2.0 functions serve --env-file functions/.env &
+node --test tests/emergency-alert-local.mjs
+```
+
+`functions/.env` est ignoré par Git. Le nom d’hôte `inbucket` est l’alias Docker
+de Mailpit dans la pile ; `supabase_inbucket_liora` n’est pas résolu par le
+runtime des fonctions.
+
 La deuxième migration utilise `storage.allow_only_operation('object.get_authenticated')`.
 Cette fonction doit être disponible dans la version Storage du projet.
 La permission du destinataire couvre uniquement le téléchargement authentifié
