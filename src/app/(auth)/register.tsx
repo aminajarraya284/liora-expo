@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { AuthShell } from '../../auth-shell';
 import { CloudAccountChoice } from '../../components/cloud-account-choice';
-import { PASSWORD_RULE } from '../../lib';
+import { ResendCodeButton } from '../../components/resend-code-button';
+import { isOtpCode, PASSWORD_RULE } from '../../lib';
 import { PHOTOS } from '../../photos';
+import { resendSignupCode } from '../../services/email-codes';
 import { useStore } from '../../store';
 import { C } from '../../theme';
 import { Btn, Checkbox, Field, Icon, OutlineBtn, T, useColors } from '../../ui';
@@ -37,7 +39,7 @@ export default function Register() {
   const confirm = async () => {
     if (busy) return;
     setError(null);
-    if (!/^\d{6,10}$/.test(code.trim())) return setError('Saisissez le code reçu par e-mail.');
+    if (!isOtpCode(code)) return setError('Saisissez le code reçu par e-mail.');
     setBusy(true);
     try {
       const result = await confirmSignup(email.trim().toLowerCase(), code.trim(), password);
@@ -64,6 +66,7 @@ export default function Register() {
           <T v="small" style={{ marginBottom: 12 }}>Adresse : {email.trim().toLowerCase()}. Vérifiez aussi le courrier indésirable.</T>
           <Field icon="keypad-outline" placeholder="Code reçu par e-mail" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" returnKeyType="go" onSubmitEditing={confirm} maxLength={10} editable={!busy} />
           <Btn label="Confirmer le code" icon="checkmark-circle-outline" onPress={confirm} loading={busy} />
+          <ResendCodeButton onResend={() => resendSignupCode(email)} disabled={busy} />
           <OutlineBtn small label="Retour au formulaire" onPress={() => { setConfirmation(null); setCode(''); setError(null); }} disabled={busy} style={{ marginTop: 10 }} />
         </>
       ) : (

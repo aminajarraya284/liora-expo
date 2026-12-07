@@ -33,3 +33,9 @@ export const normalizeUrlInput = (raw: string): string => {
 
 /** Retire « www. » pour l'affichage. */
 export const displayHost = (host: string): string => host.replace(/^www\./, '');
+
+/** Codes e-mail Supabase : 6 chiffres configurés, 6 à 10 acceptés par Supabase Auth. */
+export const isOtpCode = (code: string): boolean => /^\d{6,10}$/.test(code.trim());
+
+/** Délai minimal entre deux envois de code, aligné sur auth.email.max_frequency (60 s). */
+export const OTP_RESEND_SECONDS = 60;

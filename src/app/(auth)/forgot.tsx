@@ -3,7 +3,8 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { AuthShell } from '../../auth-shell';
 import { CloudAccountChoice } from '../../components/cloud-account-choice';
-import { isEmail, passwordError, PASSWORD_RULE } from '../../lib';
+import { ResendCodeButton } from '../../components/resend-code-button';
+import { isEmail, isOtpCode, passwordError, PASSWORD_RULE } from '../../lib';
 import { PHOTOS } from '../../photos';
 import { requestPasswordReset } from '../../services/password-reset';
 import { useStore } from '../../store';
@@ -41,7 +42,7 @@ export default function Forgot() {
   const reset = async () => {
     if (busy) return;
     setError(null);
-    if (!/^\d{6,10}$/.test(code.trim())) return setError('Saisissez le code reçu par e-mail.');
+    if (!isOtpCode(code)) return setError('Saisissez le code reçu par e-mail.');
     const weak = passwordError(password);
     if (weak) return setError(weak);
     if (password !== again) return setError('Les deux mots de passe sont différents.');
@@ -85,7 +86,9 @@ export default function Forgot() {
               <Field icon="lock-closed-outline" placeholder="Nouveau mot de passe" value={password} onChangeText={setPassword} secure autoCapitalize="none" autoComplete="new-password" textContentType="newPassword" maxLength={128} editable={!busy} />
               <Field icon="lock-closed-outline" placeholder="Confirmer le mot de passe" value={again} onChangeText={setAgain} secure autoCapitalize="none" autoComplete="new-password" textContentType="newPassword" maxLength={128} editable={!busy} returnKeyType="go" onSubmitEditing={reset} />
               <T v="small" style={{ marginBottom: 12 }}>{PASSWORD_RULE}</T>
-              <Btn label="Enregistrer" icon="key-outline" onPress={reset} loading={busy} style={{ marginBottom: 16 }} />
+              <Btn label="Enregistrer" icon="key-outline" onPress={reset} loading={busy} />
+              <ResendCodeButton onResend={() => requestPasswordReset(email.trim().toLowerCase(), accountMode).then((r) => (r.ok ? { ok: true, message: 'Si un compte existe pour cette adresse, un nouveau code vient d’être envoyé. Seul le dernier code reçu est valable.' } : r))} disabled={busy} />
+              <View style={{ height: 16 }} />
               <OutlineBtn small label="Modifier l’adresse e-mail" onPress={() => { setSent(false); setCode(''); setPassword(''); setAgain(''); setError(null); }} disabled={busy} style={{ marginBottom: 16 }} />
             </>
           ) : <Btn label="Envoyer le code" icon="paper-plane-outline" onPress={submit} loading={busy} style={{ marginTop: 14, marginBottom: 22 }} />}

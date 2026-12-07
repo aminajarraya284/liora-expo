@@ -6,7 +6,8 @@ import { deleteDocument } from '../security/vault-files';
 import { removeFile } from '../utils/files';
 import { uid } from '../utils/ids';
 import { kv } from '../utils/storage';
-import { isEmail, passwordError } from '../utils/validation';
+import { isEmail, isOtpCode, passwordError } from '../utils/validation';
+import { emailCodeError } from '../services/email-code-errors';
 import {
   type Account, clearFailures, clearSession, createDataKey, getAccount, getDataKey, getSessionEmail, lockMessage, lockRemaining,
   migrateLegacyAccounts, normEmail, recordFailure, removeAccount, saveAccount, setSessionEmail,
@@ -272,6 +273,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (!cloudClient) return { ok: false, error: 'Les comptes en ligne ne sont pas configurés.' };
         await setCloudPersistence(remember);
         const response = await cloudClient.auth.signInWithPassword({ email, password });
+        if (response.error?.code === 'email_not_confirmed') return { ok: false, error: emailCodeError(response.error, '') };
         if (response.error || !response.data.user) return { ok: false, error: 'Connexion impossible. Vérifiez vos identifiants, la confirmation de votre e-mail et votre accès à Internet.' };
         await openCloud(cloudIdentity(response.data.user), password, remember);
         return { ok: true };
@@ -323,7 +325,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [openSession, accountMode, openCloud]);
 
   const confirmSignup: Store['confirmSignup'] = useCallback(async (email, code, password) => {
-    if (!cloudClient || !/^\d{6,8}$/.test(code.trim())) return { ok: false, error: 'Saisissez le code reçu par e-mail.' };
+    if (!cloudClient || !isOtpCode(code)) return { ok: false, error: 'Saisissez le code reçu par e-mail.' };
     if (authBusy.current) return { ok: false, error: 'Une connexion est déjà en cours.' };
     authBusy.current = true;
     try {
@@ -338,7 +340,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const resetCloudPassword: Store['resetCloudPassword'] = useCallback(async (email, code, next) => {
     const invalid = passwordError(next);
     if (invalid) return { ok: false, error: invalid };
-    if (!cloudClient || !/^\d{6,8}$/.test(code.trim())) return { ok: false, error: 'Saisissez le code reçu par e-mail.' };
+    if (!cloudClient || !isOtpCode(code)) return { ok: false, error: 'Saisissez le code reçu par e-mail.' };
     if (authBusy.current) return { ok: false, error: 'Une connexion est déjà en cours.' };
     authBusy.current = true;
     try {

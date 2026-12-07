@@ -34,6 +34,59 @@ Les clés `secret` et `service_role` restent réservées au
 serveur. Renseignez ces valeurs dans votre `.env` local ignoré par Git ; les noms
 attendus par l’application figurent dans le `.env.example` à la racine.
 
+## E-mails à code (inscription et mot de passe oublié)
+
+L’application n’utilise que des codes saisis dans l’écran : `verifyOtp` avec le type
+`signup` ou `recovery`, `auth.resend({ type: 'signup' })` pour « Renvoyer le code » et
+un nouvel appel à `resetPasswordForEmail` pour renvoyer le code de réinitialisation.
+Les modèles affichent `{{ .Token }}` et aucun lien. Le bouton « Renvoyer le code »
+attend 60 secondes, la valeur de `max_frequency` ; l’app accepte 6 à 10 chiffres.
+
+### Réglages du projet hébergé (Dashboard)
+
+`config.toml` ne règle que la pile locale. Sur le projet d’essai, vérifiez :
+
+| Page du Dashboard | Champ | Valeur |
+| --- | --- | --- |
+| Authentication → Emails → SMTP Settings | Enable custom SMTP | activé |
+| | Sender email | une adresse du domaine autorisé par le fournisseur |
+| | Sender name | `LIORA` |
+| | Host, Port, Username, Password | ceux du fournisseur (voir ci-dessous) |
+| Authentication → Emails → Templates → Confirm signup | Subject / Body | `Votre code de confirmation LIORA` / `templates/confirmation.html` |
+| Authentication → Emails → Templates → Reset password | Subject / Body | `Votre code de réinitialisation LIORA` / `templates/recovery.html` |
+| Authentication → Sign In / Providers → Email | Confirm email | activé |
+| | Email OTP Length | `6` |
+| | Email OTP Expiration | `900` secondes |
+| Authentication → Rate Limits | Rate limit for sending emails | `30` par heure (valeur par défaut avec un SMTP personnalisé) |
+
+Avec Mailtrap :
+
+- **Email Sandbox** : les messages sont capturés dans la boîte Mailtrap et
+  n’atteignent aucun vrai destinataire. Hôte, port, identifiant et mot de passe
+  figurent dans Sandboxes → votre sandbox → Integration → SMTP. C’est le mode à
+  utiliser pour les essais avec des adresses fictives.
+- **Email API/SMTP (envoi réel)** : hôte `live.smtp.mailtrap.io`, port `587`,
+  identifiant `api`, mot de passe = jeton API du domaine (Sending Domains →
+  Sending Setup → Transactional → SMTP). Le domaine d’expédition doit être vérifié.
+
+L’identifiant SMTP se saisit uniquement dans le Dashboard : jamais dans le dépôt,
+dans `.env` de l’application ou dans une variable `EXPO_PUBLIC_*`.
+
+### Essai local de bout en bout
+
+`tests/auth-email-local.mjs` vérifie sur la pile locale, avec Mailpit : code à
+6 chiffres et modèle, connexion refusée avant confirmation, code faux refusé,
+renvoi refusé avant 60 s puis accepté, ancien code invalidé, code à usage unique,
+connexion après confirmation, mot de passe oublié avec renvoi, connexion avec le
+nouveau mot de passe, et codes d’inscription ou de réinitialisation expirés
+(l’expiration est simulée en reculant la date d’envoi dans la base locale).
+
+```bash
+cd supabase
+npx supabase start
+node --test tests/auth-email-local.mjs   # environ 3 minutes
+```
+
 ## Synchronisation et accès
 
 - `public.liora_snapshots` contient une ligne par utilisateur : `user_id`,
