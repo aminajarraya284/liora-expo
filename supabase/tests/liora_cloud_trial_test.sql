@@ -55,6 +55,9 @@ with changed as (update storage.objects set name = '22222222-2222-4222-8222-2222
 set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}';
 select is((select revision from public.liora_snapshots), 2::bigint, 'Le travail de B ne modifie pas A');
 select is((select count(*) from storage.objects where bucket_id = 'liora-files'), 0::bigint, 'A ne lit pas le fichier de B');
+-- Comme l'API Storage, qui seule lève la protection contre les suppressions SQL directes ;
+-- les politiques RLS s'appliquent toujours. Annulé avec la transaction.
+set local storage.allow_delete_query = 'true';
 with deleted as (delete from storage.objects where bucket_id = 'liora-files' returning id) select is(count(*), 0::bigint, 'A ne supprime pas le fichier de B') from deleted;
 select lives_ok($q$insert into storage.objects(bucket_id,name) values ('liora-files','11111111-1111-4111-8111-111111111111/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.bin')$q$, 'A peut ajouter son fichier');
 with deleted as (delete from storage.objects where bucket_id = 'liora-files' returning id) select is(count(*), 1::bigint, 'A peut supprimer son propre fichier') from deleted;
