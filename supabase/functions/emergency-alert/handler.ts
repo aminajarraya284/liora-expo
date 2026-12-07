@@ -1,4 +1,4 @@
-import type { MailMessage } from './smtp.ts';
+import { type MailMessage, SmtpError } from './smtp.ts';
 
 export type ClaimResult =
   | { state: 'send'; ownerEmail: string; ownerFirstName: string; procheName: string; requestedAt: string }
@@ -98,7 +98,11 @@ export function createEmergencyAlertHandler(deps: EmergencyAlertDependencies) {
       try {
         await deps.send({ to: claim.ownerEmail, ...content, date: sentAt, messageId: `${deps.newId()}@${deps.senderDomain}` });
       } catch (error) {
-        console.error('emergency-alert: envoi SMTP refusé ou interrompu', error instanceof Error ? error.name : 'Error');
+        // SmtpError contient uniquement des messages définis dans le client SMTP et un code numérique.
+        const diagnostic = error instanceof SmtpError
+          ? `${error.message}${error.code === undefined ? '' : ` (code SMTP ${error.code})`}`
+          : error instanceof Error ? error.name : 'Error';
+        console.error('emergency-alert: envoi SMTP refusé ou interrompu', diagnostic);
         // L'échec est enregistré : le délai ne démarre pas et l'accès reste fermé.
         await deps.result(requestId, false).catch(() => {});
         return respond(502, { error: 'alert_failed' });
