@@ -110,7 +110,7 @@ function EmergencyKeysScreen() {
         </View>
         <T c="#EDF3F8">Vous choisissez un proche et les documents qu’il pourra consulter. Avec votre code et son compte Liora, il peut demander l’accès si vous êtes indisponible.</T>
         <T c="#EDF3F8">Vous avez 48 heures pour refuser. Vous pouvez aussi accepter immédiatement. À l’ouverture, l’accès dure 24 heures et vous pouvez révoquer la clé à tout moment.</T>
-        <T v="small" c="#D0DEE9">Les demandes apparaissent dans Liora quand l’application est ouverte.</T>
+        <T v="small" c="#D0DEE9">Chaque demande vous est signalée par e-mail et dans Liora. Le délai de 48 heures ne commence qu’après l’envoi confirmé de cet e-mail.</T>
       </View>
 
       {!online && <>
@@ -140,14 +140,15 @@ function EmergencyKeysScreen() {
             <T v="title">{request.procheName}</T>
             <T v="small" style={{ marginTop: 4 }}>{EMERGENCY_STATUS_LABEL[request.status]} · {dateTime(request.requestedAt)}</T>
             <T style={{ marginTop: 10 }}>{request.reason}</T>
-            {request.status === 'waiting' && <>
-              <T v="bodyBold" style={{ marginTop: 10 }}>Vous pouvez refuser jusqu’au {dateTime(request.opensAt)}.</T>
+            {(request.status === 'notifying' || request.status === 'alert_failed') && <T v="bodyBold" style={{ marginTop: 10 }}>L’alerte e-mail n’est pas encore confirmée : le délai de 48 heures n’a pas commencé et l’accès reste fermé.</T>}
+            {['waiting', 'notifying', 'alert_failed'].includes(request.status) && <>
+              {request.status === 'waiting' && !!request.opensAt && <T v="bodyBold" style={{ marginTop: 10 }}>Vous pouvez refuser jusqu’au {dateTime(request.opensAt)}.</T>}
               <View style={{ gap: 10, marginTop: 14 }}>
                 <Btn label="Autoriser maintenant" disabled={busy} onPress={() => decision(request, 'approve')} />
                 <OutlineBtn label="Refuser la demande" color={C.danger} disabled={busy} onPress={() => decision(request, 'deny')} />
               </View>
             </>}
-            {request.status === 'active' && <T v="bodyBold" style={{ marginTop: 10 }}>Accès ouvert jusqu’au {dateTime(request.expiresAt)}.</T>}
+            {request.status === 'active' && !!request.expiresAt && <T v="bodyBold" style={{ marginTop: 10 }}>Accès ouvert jusqu’au {dateTime(request.expiresAt)}.</T>}
           </Card>)}
         </View>}
 
@@ -189,9 +190,9 @@ function EmergencyKeysScreen() {
             <OutlineBtn small label="Synchroniser maintenant" icon="cloud-upload-outline" disabled={busy} onPress={() => run(syncNow)} />
           </View>}
           <View style={{ marginTop: 18 }}>
-            <Checkbox checked={consent} onChange={(value) => { if (!busy) setConsent(value); }} label="J’autorise l’accès automatique aux documents cochés après 48 heures sans refus de ma part, pour une durée de 24 heures." />
+            <Checkbox checked={consent} onChange={(value) => { if (!busy) setConsent(value); }} label="J’autorise l’accès automatique aux documents cochés 48 heures après l’e-mail d’alerte, sans refus de ma part, pour une durée de 24 heures." />
           </View>
-          <T v="small" style={{ marginTop: 10 }}>Les demandes sont signalées dans Liora lorsque l’application est ouverte. Le proche pourra conserver les copies qu’il consulte.</T>
+          <T v="small" style={{ marginTop: 10 }}>Chaque demande vous est signalée par e-mail à l’adresse de votre compte, et dans Liora. Le délai de 48 heures démarre à l’envoi confirmé de cet e-mail ; sans e-mail envoyé, l’accès ne s’ouvre pas automatiquement. Le proche pourra conserver les copies qu’il consulte.</T>
           <Btn label="Confirmer la création" icon="key-outline" disabled={busy || !consent || !documentIds.length || !selectedProche || syncStatus?.state !== 'synced'} onPress={prepare} style={{ marginTop: 18 }} />
           <OutlineBtn label="Annuler" disabled={busy} style={{ marginTop: 10 }} onPress={() => setFormOpen(false)} />
         </Card>}

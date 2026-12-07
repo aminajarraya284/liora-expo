@@ -64,7 +64,7 @@ jobs:
           cache: npm
           cache-dependency-path: supabase/package-lock.json
       - run: npm ci
-      # Fonction Edge delete-account (Deno).
+      # Fonctions Edge delete-account et emergency-alert (Deno).
       - run: npm run lint
       - run: npm run typecheck
       # Moteur PostgreSQL WASM et tests de la fonction, sans Docker.
@@ -84,6 +84,20 @@ jobs:
         run: |
           npm install --no-save --no-package-lock @supabase/supabase-js@2.119.0
           node --test tests/auth-email-local.mjs
+      # Clé 48 h : alerte e-mail du propriétaire par l'Edge Function, e-mails capturés par Mailpit.
+      - name: Alerte e-mail de la Clé 48 h (Edge Function, Mailpit)
+        run: |
+          printf '%s\n' 'LIORA_ALERT_SMTP_HOST=inbucket' 'LIORA_ALERT_SMTP_PORT=1025' 'LIORA_ALERT_SMTP_TLS=none' 'LIORA_ALERT_SMTP_FROM="LIORA <no-reply@liora.test>"' > functions/.env
+          npx --yes supabase@3.2.0 functions serve --env-file functions/.env > "$RUNNER_TEMP/functions.log" 2>&1 &
+          for attempt in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:54321/functions/v1/emergency-alert || true)
+            [ "$code" = "401" ] && break
+            sleep 2
+          done
+          node --test tests/emergency-alert-local.mjs
+      - name: Journal des Edge Functions (en cas d'échec)
+        if: failure()
+        run: cat "$RUNNER_TEMP/functions.log" || true
       - name: Arrêter Supabase
         if: always()
         working-directory: .

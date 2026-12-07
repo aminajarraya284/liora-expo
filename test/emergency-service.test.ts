@@ -22,10 +22,11 @@ const KEY: EmergencyKey = {
 const REQUEST: EmergencyRequest = {
   id: REQUEST_ID, keyId: KEY_ID, ownerName: 'Alice', procheName: 'Sophie', reason: 'Retrouver les documents autorisés.',
   requestedAt: '2026-11-17T10:00:00Z', opensAt: '2026-11-19T10:00:00Z', expiresAt: '2026-11-20T10:00:00Z',
-  status: 'waiting', role: 'recipient',
+  alertSentAt: '2026-11-17T10:00:00Z', status: 'waiting', role: 'recipient',
 };
+const NOTIFYING: EmergencyRequest = { ...REQUEST, opensAt: null, expiresAt: null, alertSentAt: null, status: 'notifying' };
 const DOCUMENTS: EmergencyDocuments = {
-  ownerName: 'Alice', expiresAt: REQUEST.expiresAt,
+  ownerName: 'Alice', expiresAt: '2026-11-20T10:00:00Z',
   documents: [{ id: 'doc-1', name: 'Attestation', kind: 'PDF', size: 3, date: '2026-11-17', path: `${OWNER}/${FILE_ID}.bin` }],
 };
 
@@ -111,12 +112,15 @@ describe('clé d’urgence : code, autorisation et téléchargement', () => {
     for (const value of [null, {}, { ...KEY, recipientEmail: 'invalide' }, { ...KEY, documentIds: ['doc-1', 'doc-1'] }, { ...KEY, revokedAt: 'hier' }]) {
       assert.throws(() => parseEmergencyKey(value), /illisible/);
     }
-    for (const value of [null, {}, { ...REQUEST, status: 'anything' }, { ...REQUEST, role: 'admin' }, { ...REQUEST, opensAt: 'demain' }]) {
+    for (const value of [null, {}, { ...REQUEST, status: 'anything' }, { ...REQUEST, role: 'admin' }, { ...REQUEST, opensAt: 'demain' },
+      { ...REQUEST, opensAt: null }, { ...NOTIFYING, opensAt: REQUEST.opensAt, expiresAt: REQUEST.expiresAt }, { ...REQUEST, opensAt: null, expiresAt: null }]) {
       assert.throws(() => parseEmergencyRequest(value), /illisible/);
     }
     for (const value of [null, {}, { serverNow: REQUEST.requestedAt, keys: [KEY], requests: [{}] }]) {
       assert.throws(() => parseEmergencyState(value), /illisible/);
     }
+    assert.deepEqual(parseEmergencyRequest(NOTIFYING), NOTIFYING);
+    assert.deepEqual(parseEmergencyRequest({ ...NOTIFYING, status: 'alert_failed' }), { ...NOTIFYING, status: 'alert_failed' });
     assert.deepEqual(parseEmergencyState({ serverNow: REQUEST.requestedAt, keys: [KEY], requests: [REQUEST] }), {
       serverNow: REQUEST.requestedAt, keys: [KEY], requests: [REQUEST],
     });
@@ -193,5 +197,20 @@ describe('clé d’urgence : code, autorisation et téléchargement', () => {
     ]);
     service.cancel();
     assert.equal(generated.cancellations, 1);
+  });
+
+  test('une nouvelle demande déclenche l’alerte e-mail du propriétaire, sans bloquer la demande si l’envoi échoue', async () => {
+    const { service, calls } = harness(({ path }) => path.endsWith('_request') ? NOTIFYING : { alert: 'sent' });
+    assert.deepEqual(await service.request(CODE, REQUEST.reason), { request: NOTIFYING, alert: 'sent' });
+    assert.deepEqual(calls[1], { path: '/functions/v1/emergency-alert', method: 'POST', body: { requestId: REQUEST_ID }, binary: undefined });
+    const failing = harness(({ path }) => { if (path.endsWith('_request')) return NOTIFYING; throw new Error('CLOUD_REQUEST_FAILED'); });
+    assert.deepEqual(await failing.service.request(CODE, REQUEST.reason), { request: NOTIFYING, alert: 'failed' });
+    await assert.rejects(failing.service.alert(REQUEST_ID), /alerte n’a pas pu être envoyée/);
+    const already = harness(() => REQUEST);
+    assert.deepEqual(await already.service.request(CODE, REQUEST.reason), { request: REQUEST, alert: null });
+    assert.equal(already.calls.length, 1, 'Aucune alerte quand le délai a déjà démarré');
+    const odd = harness(() => ({ alert: 'opened' }));
+    await assert.rejects(odd.service.alert(REQUEST_ID), /illisible/);
+    await assert.rejects(odd.service.alert('../x'), /illisible/);
   });
 });

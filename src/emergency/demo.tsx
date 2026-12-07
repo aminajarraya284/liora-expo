@@ -52,7 +52,7 @@ export function EmergencyDemo() {
         <T v="title">Sophie demande l’accès</T>
         <T>« J’ai besoin de retrouver les papiers que vous m’avez autorisée à consulter. »</T>
         <T v="bodyBold">Il vous reste 48 heures pour refuser.</T>
-        <T v="small">Dans le parcours en ligne, cette demande apparaît dans Liora lorsque vous ouvrez l’application.</T>
+        <T v="small">Dans le parcours en ligne, vous recevez un e-mail d’alerte et la demande apparaît dans Liora. Le délai de 48 heures démarre à l’envoi confirmé de cet e-mail.</T>
         <Btn label="Autoriser maintenant (démo)" onPress={() => { setAutomatic(false); setStep('active'); }} />
         <OutlineBtn label="Refuser la demande (démo)" color={C.danger} onPress={() => setStep('denied')} />
         <OutlineBtn label="Avancer de 48 h (démo)" icon="time-outline" onPress={() => { setAutomatic(true); setStep('active'); }} />

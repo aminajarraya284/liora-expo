@@ -26,6 +26,8 @@ export function createCloudTransport({ url, publishableKey, userId, getSession, 
   const lifetime = new AbortController();
 
   const target = (path: string): string => {
+    // Seule la fonction d'alerte de la clé d'urgence est joignable parmi les Edge Functions.
+    if (path === '/functions/v1/emergency-alert') return new URL(path, origin).toString();
     if (typeof path !== 'string' || path.includes('\\') || path.includes('#') || !/^\/(?:rest|storage)\/v1\//.test(path)) throw failure();
     const pathname = path.split('?')[0];
     if (!/^\/(?:rest|storage)\/v1\/[a-zA-Z0-9_./-]+$/.test(pathname) || pathname.split('/').some((part) => part === '.' || part === '..')) throw failure();

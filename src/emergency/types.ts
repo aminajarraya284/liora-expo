@@ -1,4 +1,6 @@
-export type EmergencyStatus = 'waiting' | 'active' | 'denied' | 'revoked' | 'expired';
+export type EmergencyStatus = 'notifying' | 'alert_failed' | 'waiting' | 'active' | 'denied' | 'revoked' | 'expired';
+/** Résultat de l'alerte e-mail envoyée au propriétaire par la fonction emergency-alert. */
+export type EmergencyAlertResult = 'sent' | 'failed' | 'unconfirmed' | 'busy' | 'not_needed' | 'exhausted' | 'unavailable';
 
 export type EmergencyKey = {
   id: string;
@@ -17,8 +19,10 @@ export type EmergencyRequest = {
   procheName: string;
   reason: string;
   requestedAt: string;
-  opensAt: string;
-  expiresAt: string;
+  /** Null tant que l'alerte e-mail du propriétaire n'est pas confirmée : le délai n'a pas commencé. */
+  opensAt: string | null;
+  expiresAt: string | null;
+  alertSentAt: string | null;
   status: EmergencyStatus;
   role: 'owner' | 'recipient';
 };
@@ -51,6 +55,8 @@ export type EmergencyDocuments = {
 };
 
 export const EMERGENCY_STATUS_LABEL: Record<EmergencyStatus, string> = {
+  notifying: 'Alerte e-mail en cours d’envoi',
+  alert_failed: 'Alerte e-mail non envoyée',
   waiting: 'En attente — délai de 48 h',
   active: 'Accès ouvert',
   denied: 'Demande refusée',

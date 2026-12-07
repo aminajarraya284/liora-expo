@@ -139,10 +139,82 @@ Un refus ou une révocation bloque les téléchargements suivants. Le retrait du
 proche ou d’un document autorisé révoque définitivement la clé. Les suppressions
 des comptes concernés suppriment également leurs clés et demandes.
 
-Les demandes apparaissent dans Liora et sont actualisées toutes les 20 secondes
-quand l’application est au premier plan. Les notifications hors application,
-par e-mail ou notification système, restent à intégrer avant une utilisation
-réelle qui dépendrait de la réception immédiate d’une alerte.
+### Alerte e-mail du propriétaire et départ du délai
+
+Chaque demande est signalée au propriétaire **par e-mail**, à l’adresse confirmée
+de son compte, en plus de l’affichage dans Liora (actualisé toutes les 20 secondes
+quand l’application est au premier plan). Le délai de 48 heures **ne démarre qu’après
+l’envoi confirmé** de cet e-mail :
+
+1. Le proche saisit le code : `liora_emergency_request` crée la demande avec
+   `opens_at` et `expires_at` vides (statut `notifying`). Rien ne peut s’ouvrir.
+2. L’application appelle l’Edge Function `emergency-alert` avec le JWT du proche.
+   La fonction réserve l’envoi (`liora_emergency_alert_claim`, rôle `service_role`
+   uniquement), envoie l’e-mail par SMTP, puis enregistre le résultat
+   (`liora_emergency_alert_result`).
+3. Si le serveur SMTP accepte le message pour l’adresse du propriétaire,
+   `alert_sent_at` est fixé et l’accès s’ouvrira 48 heures plus tard, pour 24 heures
+   (statut `waiting`). L’e-mail annonce une heure d’ouverture « au plus tôt »,
+   calculée avant l’envoi : l’ouverture réelle ne peut pas être plus tôt.
+4. En cas d’échec (SMTP absent ou mal configuré, refus, coupure), la demande passe
+   en `alert_failed` : aucun délai ne court et **l’accès ne s’ouvre jamais
+   automatiquement**. Le proche peut relancer l’envoi (un essai par minute, 20 au
+   maximum). Le propriétaire peut toujours refuser, ou autoriser explicitement,
+   depuis Liora.
+
+L’e-mail ne contient ni document, ni motif, ni code : seulement le nom du proche,
+l’heure d’ouverture au plus tôt et l’invitation à ouvrir Liora. Une fois l’envoi
+confirmé, aucun second e-mail n’est envoyé pour la même demande. Si l’e-mail est
+accepté mais que l’enregistrement échoue (coupure de la base), le délai ne démarre
+pas et un nouvel essai pourra renvoyer un e-mail : le cas reste du côté fermé.
+« Envoi confirmé » signifie acceptation par le serveur SMTP ; la remise effective
+dans la boîte du propriétaire dépend ensuite du fournisseur.
+
+Sur un projet qui contenait déjà des demandes, la migration
+`20261207120000_liora_emergency_owner_alert.sql` suspend le délai des demandes
+encore en attente (jamais signalées par e-mail) ; elles repassent en `notifying`
+jusqu’à l’envoi de l’alerte. Les demandes déjà ouvertes, échues ou refusées sont
+conservées telles quelles.
+
+#### Configurer l’envoi sur le projet hébergé
+
+L’envoi utilise le même fournisseur SMTP que Supabase Auth (Authentication →
+Emails → SMTP Settings). Supabase Auth ne sait envoyer que ses propres modèles :
+la fonction reçoit donc les mêmes identifiants sous forme de secrets. Les Edge
+Functions hébergées refusent les connexions sortantes vers les ports 25 et 587
+([limites des Edge Functions](https://supabase.com/docs/guides/functions/limits)) :
+utilisez le port 465 (TLS implicite) ou 2525 en STARTTLS si le fournisseur le
+propose (Mailtrap propose les deux).
+
+```sh
+npx supabase@3.2.0 db push --remote=VOTRE_PROJECT_REF   # ou SQL Editor : la nouvelle migration seule
+npx supabase@3.2.0 secrets set --remote=VOTRE_PROJECT_REF \
+  LIORA_ALERT_SMTP_HOST=… LIORA_ALERT_SMTP_PORT=465 LIORA_ALERT_SMTP_TLS=implicit \
+  LIORA_ALERT_SMTP_USER=… LIORA_ALERT_SMTP_PASS=… LIORA_ALERT_SMTP_FROM="LIORA <…>"
+npx supabase@3.2.0 functions deploy emergency-alert --remote=VOTRE_PROJECT_REF --use-api
+```
+
+Ne mettez jamais ces valeurs dans le dépôt : `functions/.env.example` liste les
+noms attendus. Tant que les secrets manquent, chaque alerte échoue et aucune clé
+ne s’ouvre automatiquement : déployez la fonction et ses secrets **en même temps**
+que la migration. Conservez `verify_jwt = true`.
+
+#### Essai local de bout en bout
+
+`tests/emergency-alert-local.mjs` vérifie sur la pile locale, avec Mailpit et des
+comptes fictifs : demande sans délai, refus d’un autre compte, e-mail reçu par le
+propriétaire (sans le motif), délai de 48 heures compté depuis l’envoi, pas de
+second e-mail, documents refusés pendant le délai, puis échec SMTP simulé (arrêt
+du conteneur Mailpit) : statut `alert_failed`, documents refusés même dix jours
+plus tard, nouvel essai limité à un par minute, puis envoi réussi.
+
+```sh
+cd supabase
+cp functions/.env.example functions/.env   # puis valeurs « Pile locale » du modèle
+npx supabase@3.2.0 start
+npx supabase@3.2.0 functions serve --env-file functions/.env &
+node --test tests/emergency-alert-local.mjs
+```
 
 La deuxième migration utilise `storage.allow_only_operation('object.get_authenticated')`.
 Cette fonction doit être disponible dans la version Storage du projet.

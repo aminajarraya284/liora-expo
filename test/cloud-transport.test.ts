@@ -37,7 +37,8 @@ describe('cloud : transport isolé par session', () => {
     session = { userId: OTHER, accessToken: 'another-jwt' };
     assert.deepEqual(await request('/rest/v1/liora_snapshots'), { ok: true });
     await request(`/storage/v1/object/liora-files/${USER}/example.bin`, 'POST', Uint8Array.of(1, 2).buffer);
-    assert.deepEqual(seen, [`Bearer ${JWT}`, `Bearer ${JWT}`]);
+    assert.deepEqual(await request('/functions/v1/emergency-alert', 'POST', '{}'), { ok: true });
+    assert.deepEqual(seen, [`Bearer ${JWT}`, `Bearer ${JWT}`, `Bearer ${JWT}`]);
     await assert.rejects(transport.operation(), SessionError);
   });
 
@@ -59,7 +60,7 @@ describe('cloud : transport isolé par session', () => {
     let calls = 0;
     const transport = createCloudTransport({ ...BASE, fetchFn: async () => { calls += 1; return Response.json({}); } });
     const request = await transport.operation();
-    for (const path of ['https://evil.example/rest/v1/data', '//evil.example/rest/v1/data', '/auth/v1/admin/users', '/rest/v1/../auth/v1/token', '/rest/v1/%2e%2e/auth/v1/token', '/rest/v1/x%2f..%2fsecret', '/rest/v1/data#fragment', '/rest/v1\\evil']) {
+    for (const path of ['https://evil.example/rest/v1/data', '//evil.example/rest/v1/data', '/auth/v1/admin/users', '/rest/v1/../auth/v1/token', '/rest/v1/%2e%2e/auth/v1/token', '/rest/v1/x%2f..%2fsecret', '/rest/v1/data#fragment', '/rest/v1\\evil', '/functions/v1/delete-account', '/functions/v1/emergency-alert/../delete-account', '/functions/v1/emergency-alert?x=1']) {
       await assert.rejects(request(path), /CLOUD_REQUEST_FAILED/);
     }
     assert.equal(calls, 0);

@@ -3,13 +3,22 @@ import * as ScreenCapture from 'expo-screen-capture';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, View } from 'react-native';
 import { openEmergencyDocument } from '../emergency/document-preview';
-import { EMERGENCY_STATUS_LABEL, type EmergencyDocuments } from '../emergency/types';
+import { EMERGENCY_STATUS_LABEL, type EmergencyAlertResult, type EmergencyDocuments } from '../emergency/types';
 import { useEmergencyKeys } from '../emergency/use-emergency';
 import { useStore } from '../store';
 import { Btn, Card, Field, Header, Hero, OutlineBtn, Screen, T, useDialog } from '../ui';
 import { C } from '../theme';
 
-const when = (date: string) => new Date(date).toLocaleString('fr-FR');
+const when = (date: string | null) => date ? new Date(date).toLocaleString('fr-FR') : '';
+const ALERT_FEEDBACK: Record<EmergencyAlertResult, string> = {
+  sent: 'Votre proche a été alerté par e-mail. Le délai de 48 heures commence maintenant.',
+  failed: 'L’alerte e-mail n’a pas pu être envoyée. Le délai de 48 heures n’a pas commencé et l’accès reste fermé. Réessayez dans une minute.',
+  unconfirmed: 'L’envoi de l’alerte n’a pas pu être confirmé. L’accès reste fermé. Actualisez vos demandes dans une minute.',
+  busy: 'Une alerte est déjà en cours d’envoi. Actualisez vos demandes dans une minute.',
+  not_needed: 'Votre proche a déjà répondu à cette demande.',
+  exhausted: 'L’alerte n’a pas pu être envoyée malgré plusieurs essais. L’accès reste fermé. Contactez votre proche directement.',
+  unavailable: 'Cette demande n’est plus disponible pour ce compte.',
+};
 
 export default function EmergencyAccess() {
   const { user } = useStore();
@@ -90,10 +99,10 @@ function EmergencyAccessScreen() {
             <T v="small" style={{ marginBottom: 12 }}>Votre proche verra cette demande dans Liora. Il dispose de 48 heures pour la refuser. L’accès autorisé dure ensuite 24 heures.</T>
             <Btn label="Demander l’accès" icon="key-outline" loading={busy} disabled={!service} onPress={() => run(async (version) => {
               if (!service) return;
-              await service.request(code, reason);
+              const result = await service.request(code, reason);
               if (version !== actionVersion.current || service !== activeService.current) return;
               setCode(''); setReason('');
-              setFeedback('Demande enregistrée. Retrouvez son état ci-dessous.');
+              setFeedback(result.alert ? `Demande enregistrée. ${ALERT_FEEDBACK[result.alert]}` : 'Demande enregistrée. Retrouvez son état ci-dessous.');
               await refresh();
             })} />
           </Card>
@@ -104,7 +113,17 @@ function EmergencyAccessScreen() {
               <Card key={request.id}>
                 <T v="h3">Documents de {request.ownerName || 'votre proche'}</T>
                 <T style={{ marginTop: 6 }}>{EMERGENCY_STATUS_LABEL[request.status]}</T>
-                {request.status === 'waiting' && <T v="small" style={{ marginTop: 6 }}>Ouverture prévue le {when(request.opensAt)} si votre proche accepte ce fonctionnement et ne refuse pas la demande.</T>}
+                {request.status === 'waiting' && <T v="small" style={{ marginTop: 6 }}>Votre proche a été alerté par e-mail. Ouverture prévue le {when(request.opensAt)} s’il ne refuse pas la demande.</T>}
+                {(request.status === 'notifying' || request.status === 'alert_failed') && <>
+                  <T v="small" style={{ marginTop: 6 }}>Le délai de 48 heures commencera quand l’alerte e-mail de votre proche sera confirmée. D’ici là, l’accès reste fermé, sauf si votre proche l’autorise dans Liora.</T>
+                  <OutlineBtn small label="Envoyer l’alerte à nouveau" icon="mail-outline" disabled={busy} style={{ marginTop: 12 }} onPress={() => run(async (version) => {
+                    if (!service) return;
+                    const alert = await service.alert(request.id);
+                    if (version !== actionVersion.current || service !== activeService.current) return;
+                    setFeedback(ALERT_FEEDBACK[alert]);
+                    await refresh();
+                  })} />
+                </>}
                 {request.status === 'active' && <>
                   <T v="small" style={{ marginTop: 6 }}>Accès valable jusqu’au {when(request.expiresAt)}.</T>
                   <Btn small label="Consulter les documents" disabled={busy} style={{ marginTop: 12 }} onPress={() => run(async (version) => {

@@ -71,7 +71,7 @@ before(async () => {
     alter table storage.objects enable row level security;
     grant select,insert,update,delete on storage.objects to anon,authenticated;
   `);
-  for (const migration of ['20261116195329_liora_cloud_trial.sql', '20261117211538_liora_emergency_keys.sql']) {
+  for (const migration of ['20261116195329_liora_cloud_trial.sql', '20261117211538_liora_emergency_keys.sql', '20261207120000_liora_emergency_owner_alert.sql']) {
     await db.exec(await readFile(new URL(`../migrations/${migration}`, import.meta.url), 'utf8'));
   }
 });
@@ -131,7 +131,7 @@ test('seul le destinataire confirmé peut utiliser le code, avec limitation pers
   assert.deepEqual(await request(), { error: 'RATE_LIMITED' });
   await db.exec(`reset role; update private.liora_emergency_attempts set window_at=now()-interval '61 seconds' where user_id='${GUEST}'`);
   await asUser(GUEST, GUEST_SESSION);
-  assert.equal((await request()).status, 'waiting');
+  assert.equal((await request()).status, 'notifying');
 });
 
 test('la demande est idempotente et apparaît immédiatement au propriétaire', async () => {
@@ -139,8 +139,10 @@ test('la demande est idempotente et apparaît immédiatement au propriétaire', 
   const second = await request(HASH, 'Nouvelle justification');
   assert.equal(second.id, first.id);
   assert.equal(second.reason, first.reason);
-  assert.equal(Date.parse(first.opensAt) - Date.parse(first.requestedAt), 48 * 3600000);
-  assert.equal(Date.parse(first.expiresAt) - Date.parse(first.opensAt), 24 * 3600000);
+  assert.equal(first.status, 'notifying');
+  assert.equal(first.opensAt, null, 'Le délai ne démarre pas avant l’alerte');
+  assert.equal(first.expiresAt, null);
+  assert.equal(first.alertSentAt, null);
   assert.equal(first.role, 'recipient');
   assert.equal(first.ownerName, 'Marie Exemple');
   await asUser();
@@ -260,4 +262,104 @@ test('suppression de compte et suppression en cours invalident les clés', async
   assert.equal(await value('select count(*)::integer from private.liora_emergency_keys'), 0);
   assert.equal(await value('select count(*)::integer from private.liora_emergency_requests'), 0);
   assert.equal(await value('select count(*)::integer from private.liora_emergency_attempts'), 0);
+});
+
+const asService = async () => {
+  await db.exec('set local role service_role');
+  await db.query("select set_config('request.jwt.claims',$1,true)", [JSON.stringify({ role: 'service_role' })]);
+};
+const claimAlert = async (id, recipient = GUEST) => { await asService(); return value('select public.liora_emergency_alert_claim($1,$2)', [id, recipient]); };
+const recordAlert = async (id, claim, sent) => { await asService(); return value('select public.liora_emergency_alert_result($1,$2,$3)', [id, claim, sent]); };
+const ownerRequest = async () => { await asUser(); return (await list()).requests[0]; };
+
+test('sans alerte confirmée, l’accès ne s’ouvre jamais automatiquement', async () => {
+  const req = await setupRequest();
+  await db.exec(`reset role; update private.liora_emergency_requests set requested_at=now()-interval '10 days'`);
+  await asUser(GUEST, GUEST_SESSION);
+  assert.equal((await list()).requests[0].status, 'notifying');
+  await rejectsCode(() => documents(req.id));
+  assert.equal((await files()).rows.length, 0);
+  const owner = await ownerRequest();
+  assert.equal(owner.status, 'notifying');
+  assert.equal(owner.role, 'owner');
+});
+
+test('l’envoi confirmé démarre les 48 heures, puis 24 heures d’accès', async () => {
+  const req = await setupRequest();
+  const claim = await claimAlert(req.id);
+  assert.equal(claim.state, 'claimed');
+  assert.equal(claim.ownerEmail, 'owner@example.invalid');
+  assert.equal(claim.ownerFirstName, 'Marie');
+  assert.equal(claim.procheName, 'Camille Exemple');
+  assert.ok(!('reason' in claim), 'Le motif ne quitte pas la base');
+  assert.equal((await claimAlert(req.id)).state, 'busy', 'Un seul envoi à la fois');
+  assert.equal((await recordAlert(req.id, 'ffffffff-ffff-4fff-8fff-ffffffffffff', true)).state, 'stale');
+  assert.equal((await recordAlert(req.id, claim.claim, true)).state, 'sent');
+  const owner = await ownerRequest();
+  assert.equal(owner.status, 'waiting');
+  assert.equal(Date.parse(owner.opensAt) - Date.parse(owner.alertSentAt), 48 * 3600000);
+  assert.equal(Date.parse(owner.expiresAt) - Date.parse(owner.opensAt), 24 * 3600000);
+  assert.equal((await claimAlert(req.id)).state, 'sent', 'Aucun second e-mail après confirmation');
+  assert.equal((await recordAlert(req.id, claim.claim, true)).state, 'stale', 'Une réservation consommée ne redémarre pas le délai');
+  await asUser(GUEST, GUEST_SESSION);
+  await rejectsCode(() => documents(req.id));
+  await setWindow('0 seconds', '24 hours');
+  assert.equal((await documents(req.id)).documents.length, 1);
+});
+
+test('un échec d’envoi laisse l’accès fermé et permet un nouvel essai après 60 secondes', async () => {
+  const req = await setupRequest();
+  const first = await claimAlert(req.id);
+  assert.equal((await recordAlert(req.id, first.claim, false)).state, 'failed');
+  const owner = await ownerRequest();
+  assert.equal(owner.status, 'alert_failed');
+  assert.equal(owner.opensAt, null);
+  await asUser(GUEST, GUEST_SESSION);
+  await rejectsCode(() => documents(req.id));
+  assert.equal((await claimAlert(req.id)).state, 'busy');
+  await db.exec(`reset role; update private.liora_emergency_requests set alert_failed_at=now()-interval '61 seconds'`);
+  const retry = await claimAlert(req.id);
+  assert.equal(retry.state, 'claimed');
+  await recordAlert(req.id, retry.claim, true);
+  assert.equal((await ownerRequest()).status, 'waiting');
+  await db.exec(`reset role; update private.liora_emergency_requests set alert_attempts=20,alert_sent_at=null,alert_failed_at=null,opens_at=null,expires_at=null`);
+  assert.equal((await claimAlert(req.id)).state, 'exhausted');
+});
+
+test('seul le service peut réserver ou confirmer une alerte, pour le destinataire de la demande', async () => {
+  const req = await setupRequest();
+  await asUser(GUEST, GUEST_SESSION);
+  await rejectsCode(() => value('select public.liora_emergency_alert_claim($1,$2)', [req.id, GUEST]));
+  await rejectsCode(() => value('select public.liora_emergency_alert_result($1,$2,true)', [req.id, req.id]));
+  await rejectsCode(() => value('select private.liora_emergency_alert_result($1,$2,true)', [req.id, req.id]));
+  await db.exec("set local role anon; set local request.jwt.claims='{}'");
+  await rejectsCode(() => value('select public.liora_emergency_alert_claim($1,$2)', [req.id, GUEST]));
+  assert.equal((await claimAlert(req.id, THIRD)).state, 'unavailable');
+  assert.equal((await claimAlert(req.id, OWNER)).state, 'unavailable');
+  await db.exec(`reset role; update auth.users set email_confirmed_at=null where id='${OWNER}'`);
+  assert.equal((await claimAlert(req.id)).state, 'no_owner_email');
+  assert.equal((await ownerRequest()).status, 'alert_failed');
+});
+
+test('le propriétaire peut refuser ou autoriser avant l’alerte ; aucune alerte n’est alors envoyée', async () => {
+  const req = await setupRequest();
+  await asUser();
+  await decide(req.id, 'approve');
+  assert.equal((await list()).requests[0].status, 'active');
+  assert.equal((await claimAlert(req.id)).state, 'not_needed');
+  await asUser();
+  await decide(req.id, 'deny');
+  assert.equal((await list()).requests[0].status, 'denied');
+  assert.equal((await claimAlert(req.id)).state, 'not_needed');
+});
+
+test('une alerte confirmée après un refus ne rouvre rien', async () => {
+  const req = await setupRequest();
+  const claim = await claimAlert(req.id);
+  await asUser();
+  await decide(req.id, 'deny');
+  assert.equal((await recordAlert(req.id, claim.claim, true)).state, 'sent');
+  const owner = await ownerRequest();
+  assert.equal(owner.status, 'denied');
+  assert.equal(owner.opensAt, null);
 });
