@@ -1,3 +1,5 @@
+// Les doublures implémentent des dépendances asynchrones sans attente réelle.
+// deno-lint-ignore-file require-await
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDeleteAccountHandler, type DeleteAccountDependencies } from './handler.ts';

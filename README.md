@@ -15,6 +15,13 @@ npm start
 
 Vérifications : `npm run typecheck`, `npm run lint`, `npm test`.
 
+L'intégration continue GitHub Actions (`.github/workflows/ci.yml`) exécute à chaque
+push et pull request : lint, typecheck et tests de l'application ; typecheck et tests
+du serveur relais (`server/`) ; lint et typecheck de la fonction Edge, tests PGlite,
+analyse SQL et tests pgTAP sur une pile Supabase locale jetable (`supabase/`).
+Aucun secret n'est utilisé. Localement, dans `supabase/` : `npm run lint`,
+`npm run typecheck`, `npm test`.
+
 La version web est un aperçu temporaire : utilisez uniquement des données fictives.
 La copie locale, les clés et la connexion de cet aperçu restent en mémoire et
 sont oubliées au rechargement. Les données déjà synchronisées d'un compte en ligne

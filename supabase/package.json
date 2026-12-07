@@ -3,9 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "lint": "deno lint --config functions/delete-account/deno.json functions",
+    "typecheck": "deno check --config functions/delete-account/deno.json functions",
     "test": "node --test functions/delete-account/handler.test.ts tests/*.test.mjs"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.5.16"
+    "@electric-sql/pglite": "0.5.16",
+    "deno": "2.9.6"
   }
 }
