@@ -50,14 +50,14 @@ select lives_ok($q$insert into storage.objects(bucket_id,name) values ('liora-fi
 select throws_ok($q$insert into storage.objects(bucket_id,name) values ('liora-files','11111111-1111-4111-8111-111111111111/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.bin')$q$, '42501', null::text, 'B ne peut pas écrire dans le dossier de A');
 select throws_ok($q$insert into storage.objects(bucket_id,name) values ('liora-files','22222222-2222-4222-8222-222222222222/personal-name.pdf')$q$, '42501', null::text, 'Les chemins ne contiennent que des UUID opaques');
 select is((select count(*) from storage.objects where bucket_id = 'liora-files'), 1::bigint, 'B ne lit que ses fichiers');
-select is((with changed as (update storage.objects set name = '22222222-2222-4222-8222-222222222222/cccccccc-cccc-4ccc-8ccc-cccccccccccc.bin' where bucket_id = 'liora-files' returning id) select count(*) from changed), 0::bigint, 'Aucun remplacement de fichier existant');
+with changed as (update storage.objects set name = '22222222-2222-4222-8222-222222222222/cccccccc-cccc-4ccc-8ccc-cccccccccccc.bin' where bucket_id = 'liora-files' returning id) select is(count(*), 0::bigint, 'Aucun remplacement de fichier existant') from changed;
 
 set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated","session_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}';
 select is((select revision from public.liora_snapshots), 2::bigint, 'Le travail de B ne modifie pas A');
 select is((select count(*) from storage.objects where bucket_id = 'liora-files'), 0::bigint, 'A ne lit pas le fichier de B');
-select is((with deleted as (delete from storage.objects where bucket_id = 'liora-files' returning id) select count(*) from deleted), 0::bigint, 'A ne supprime pas le fichier de B');
+with deleted as (delete from storage.objects where bucket_id = 'liora-files' returning id) select is(count(*), 0::bigint, 'A ne supprime pas le fichier de B') from deleted;
 select lives_ok($q$insert into storage.objects(bucket_id,name) values ('liora-files','11111111-1111-4111-8111-111111111111/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.bin')$q$, 'A peut ajouter son fichier');
-select is((with deleted as (delete from storage.objects where bucket_id = 'liora-files' returning id) select count(*) from deleted), 1::bigint, 'A peut supprimer son propre fichier');
+with deleted as (delete from storage.objects where bucket_id = 'liora-files' returning id) select is(count(*), 1::bigint, 'A peut supprimer son propre fichier') from deleted;
 
 set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}';
 select throws_ok($q$select * from public.liora_save_snapshot(2, '{"v":1,"data":{},"changeId":"a3"}'::jsonb)$q$, '42501', null::text, 'Pas de session_id : accès refusé');
