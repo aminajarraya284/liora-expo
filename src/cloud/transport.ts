@@ -26,11 +26,11 @@ export function createCloudTransport({ url, publishableKey, userId, getSession, 
   const lifetime = new AbortController();
 
   const target = (path: string): string => {
-    if (typeof path !== 'string' || path.includes('\\') || path.includes('#') || !/^\/(?:rest|storage)\/v1\//.test(path)) throw failure();
+    if (typeof path !== 'string' || path.includes('\\') || path.includes('#') || !/^\/(?:rest|storage|functions)\/v1\//.test(path)) throw failure();
     const pathname = path.split('?')[0];
-    if (!/^\/(?:rest|storage)\/v1\/[a-zA-Z0-9_./-]+$/.test(pathname) || pathname.split('/').some((part) => part === '.' || part === '..')) throw failure();
+    if (!/^\/(?:rest|storage|functions)\/v1\/[a-zA-Z0-9_./-]+$/.test(pathname) || pathname.split('/').some((part) => part === '.' || part === '..')) throw failure();
     const parsed = new URL(path, origin);
-    if (parsed.origin !== origin || !/^\/(?:rest|storage)\/v1\//.test(parsed.pathname)) throw failure();
+    if (parsed.origin !== origin || !/^\/(?:rest|storage|functions)\/v1\//.test(parsed.pathname)) throw failure();
     return parsed.toString();
   };
 

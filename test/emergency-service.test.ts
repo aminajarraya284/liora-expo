@@ -21,11 +21,11 @@ const KEY: EmergencyKey = {
 };
 const REQUEST: EmergencyRequest = {
   id: REQUEST_ID, keyId: KEY_ID, ownerName: 'Alice', procheName: 'Sophie', reason: 'Retrouver les documents autorisés.',
-  requestedAt: '2026-11-17T10:00:00Z', opensAt: '2026-11-19T10:00:00Z', expiresAt: '2026-11-20T10:00:00Z',
+  requestedAt: '2026-11-17T10:00:00Z', alertSentAt: '2026-11-17T10:00:05Z', opensAt: '2026-11-19T10:00:05Z', expiresAt: '2026-11-20T10:00:05Z',
   status: 'waiting', role: 'recipient',
 };
 const DOCUMENTS: EmergencyDocuments = {
-  ownerName: 'Alice', expiresAt: REQUEST.expiresAt,
+  ownerName: 'Alice', expiresAt: '2026-11-20T10:00:05Z',
   documents: [{ id: 'doc-1', name: 'Attestation', kind: 'PDF', size: 3, date: '2026-11-17', path: `${OWNER}/${FILE_ID}.bin` }],
 };
 
@@ -193,5 +193,32 @@ describe('clé d’urgence : code, autorisation et téléchargement', () => {
     ]);
     service.cancel();
     assert.equal(generated.cancellations, 1);
+  });
+});
+
+describe('clé d’urgence : alerte e-mail avant le délai de 48 heures', () => {
+  const PENDING: EmergencyRequest = { ...REQUEST, status: 'alert_failed', alertSentAt: null, opensAt: null, expiresAt: null };
+
+  test('une demande sans alerte confirmée n’a aucune échéance, et une échéance absente est refusée pour un accès en attente', () => {
+    assert.deepEqual(parseEmergencyRequest(PENDING), PENDING);
+    assert.deepEqual(parseEmergencyRequest({ ...PENDING, status: 'alerting' }).status, 'alerting');
+    for (const value of [
+      { ...PENDING, status: 'waiting' }, { ...PENDING, status: 'active' }, { ...PENDING, opensAt: REQUEST.opensAt },
+      { ...REQUEST, alertSentAt: 'hier' },
+    ]) assert.throws(() => parseEmergencyRequest(value), /illisible/);
+  });
+
+  test('l’alerte est demandée à la fonction serveur avec le seul identifiant de la demande', async () => {
+    const { service, calls } = harness(() => ({ status: 'waiting', opensAt: REQUEST.opensAt }));
+    await service.alert(REQUEST_ID);
+    assert.deepEqual(calls, [{ path: '/functions/v1/emergency-alert', method: 'POST', body: { requestId: REQUEST_ID }, binary: undefined }]);
+    await assert.rejects(service.alert('not-a-uuid'), /illisible/);
+    assert.equal(calls.length, 1);
+  });
+
+  test('un échec d’envoi annonce que le délai n’a pas commencé et que l’accès reste fermé', async () => {
+    const { service } = harness(() => { throw new Error('CLOUD_REQUEST_FAILED'); });
+    await assert.rejects(service.alert(REQUEST_ID), (error: Error) =>
+      /n’a pas pu être envoyée/.test(error.message) && /n’a pas commencé/.test(error.message) && /reste fermé/.test(error.message));
   });
 });

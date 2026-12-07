@@ -46,6 +46,27 @@ async function setupRequest() {
   await asUser(GUEST, GUEST_SESSION);
   return request();
 }
+/** Appels de l'Edge Function emergency-alert, avec le rôle service_role. */
+async function asService() {
+  await db.exec('reset role; set local role service_role');
+  await db.query("select set_config('request.jwt.claims',$1,true)", ['{"role":"service_role"}']);
+}
+async function claim(id, recipient = GUEST) {
+  await asService();
+  const result = await value('select public.liora_emergency_alert_claim($1,$2)', [id, recipient]);
+  await asUser(GUEST, GUEST_SESSION);
+  return result;
+}
+async function alertResult(id, sent) {
+  await asService();
+  const result = await value('select public.liora_emergency_alert_result($1,$2)', [id, sent]);
+  await asUser(GUEST, GUEST_SESSION);
+  return result;
+}
+async function confirmAlert(id) {
+  assert.equal((await claim(id)).state, 'send');
+  return alertResult(id, true);
+}
 async function setWindow(opens, expires) {
   await db.exec('reset role');
   await db.query('update private.liora_emergency_requests set opens_at=now()+$1::interval,expires_at=now()+$2::interval', [opens, expires]);
@@ -71,7 +92,7 @@ before(async () => {
     alter table storage.objects enable row level security;
     grant select,insert,update,delete on storage.objects to anon,authenticated;
   `);
-  for (const migration of ['20261116195329_liora_cloud_trial.sql', '20261117211538_liora_emergency_keys.sql']) {
+  for (const migration of ['20261116195329_liora_cloud_trial.sql', '20261117211538_liora_emergency_keys.sql', '20261207120000_liora_emergency_alert.sql']) {
     await db.exec(await readFile(new URL(`../migrations/${migration}`, import.meta.url), 'utf8'));
   }
 });
@@ -131,7 +152,7 @@ test('seul le destinataire confirmé peut utiliser le code, avec limitation pers
   assert.deepEqual(await request(), { error: 'RATE_LIMITED' });
   await db.exec(`reset role; update private.liora_emergency_attempts set window_at=now()-interval '61 seconds' where user_id='${GUEST}'`);
   await asUser(GUEST, GUEST_SESSION);
-  assert.equal((await request()).status, 'waiting');
+  assert.equal((await request()).status, 'alert_failed');
 });
 
 test('la demande est idempotente et apparaît immédiatement au propriétaire', async () => {
@@ -139,8 +160,9 @@ test('la demande est idempotente et apparaît immédiatement au propriétaire', 
   const second = await request(HASH, 'Nouvelle justification');
   assert.equal(second.id, first.id);
   assert.equal(second.reason, first.reason);
-  assert.equal(Date.parse(first.opensAt) - Date.parse(first.requestedAt), 48 * 3600000);
-  assert.equal(Date.parse(first.expiresAt) - Date.parse(first.opensAt), 24 * 3600000);
+  assert.equal(first.status, 'alert_failed', 'Aucun délai tant que l’alerte e-mail n’est pas confirmée');
+  assert.equal(first.opensAt, null);
+  assert.equal(first.expiresAt, null);
   assert.equal(first.role, 'recipient');
   assert.equal(first.ownerName, 'Marie Exemple');
   await asUser();
@@ -156,6 +178,8 @@ test('la demande est idempotente et apparaît immédiatement au propriétaire', 
 
 test('48 heures bloquent les documents, puis seuls les documents choisis deviennent lisibles pendant 24 heures', async () => {
   const req = await setupRequest();
+  await rejectsCode(() => documents(req.id));
+  await confirmAlert(req.id);
   await rejectsCode(() => documents(req.id));
   assert.equal((await files()).rows.length, 0);
   await setWindow('1 second', '24 hours');
@@ -203,6 +227,7 @@ test('approbation précoce, refus et révocation ne peuvent pas prolonger ou res
 
 test('les politiques globales permissives ne donnent aucun droit d’écriture ni accès à un autre document', async () => {
   const req = await setupRequest();
+  await confirmAlert(req.id);
   await setWindow('0 seconds', '24 hours');
   await db.exec('reset role; create policy broad_policy on storage.objects for all to authenticated,anon using(true) with check(true)');
   await asUser(GUEST, GUEST_SESSION);
@@ -260,4 +285,85 @@ test('suppression de compte et suppression en cours invalident les clés', async
   assert.equal(await value('select count(*)::integer from private.liora_emergency_keys'), 0);
   assert.equal(await value('select count(*)::integer from private.liora_emergency_requests'), 0);
   assert.equal(await value('select count(*)::integer from private.liora_emergency_attempts'), 0);
+});
+
+test('alerte e-mail : sans envoi confirmé, le délai ne démarre jamais et rien ne s’ouvre', async () => {
+  const req = await setupRequest();
+  assert.equal(req.status, 'alert_failed');
+  await db.exec("reset role; update private.liora_emergency_requests set requested_at=now()-interval '5 days'");
+  await asUser(GUEST, GUEST_SESSION);
+  const late = (await list()).requests[0];
+  assert.equal(late.status, 'alert_failed', 'Même 5 jours plus tard, l’accès reste fermé');
+  assert.equal(late.opensAt, null);
+  await rejectsCode(() => documents(req.id));
+  assert.equal((await files()).rows.length, 0);
+
+  const sending = await claim(req.id);
+  assert.deepEqual(sending, { state: 'send', ownerEmail: 'owner@example.invalid', ownerFirstName: 'Marie', procheName: 'Camille Exemple', requestedAt: sending.requestedAt });
+  assert.equal((await list()).requests[0].status, 'alerting');
+  assert.deepEqual(await claim(req.id), { state: 'busy' }, 'Un seul envoi à la fois');
+  const failed = await alertResult(req.id, false);
+  assert.deepEqual(failed, { status: 'alert_failed', opensAt: null, alertSentAt: null });
+  await rejectsCode(() => documents(req.id));
+
+  assert.equal((await claim(req.id)).state, 'send');
+  await db.exec("reset role; update private.liora_emergency_requests set alert_claimed_until=now()-interval '1 second'");
+  await asUser(GUEST, GUEST_SESSION);
+  assert.equal((await list()).requests[0].status, 'alert_failed', 'Une réservation expirée sans confirmation reste un échec');
+});
+
+test('alerte e-mail : les 48 heures partent de l’envoi confirmé, puis 24 heures d’accès', async () => {
+  const req = await setupRequest();
+  const saved = await confirmAlert(req.id);
+  assert.equal(saved.status, 'waiting');
+  const waiting = (await list()).requests[0];
+  assert.equal(waiting.status, 'waiting');
+  assert.equal(Date.parse(waiting.opensAt) - Date.parse(waiting.alertSentAt), 48 * 3600000);
+  assert.equal(Date.parse(waiting.expiresAt) - Date.parse(waiting.opensAt), 24 * 3600000);
+  assert.deepEqual(await claim(req.id), { state: 'done', status: 'waiting' }, 'Pas de second e-mail ni de nouveau délai');
+  await alertResult(req.id, true);
+  assert.equal((await list()).requests[0].opensAt, waiting.opensAt, 'Une confirmation répétée ne repousse pas l’échéance');
+  await alertResult(req.id, false);
+  assert.equal((await list()).requests[0].status, 'waiting', 'Un échec tardif n’annule pas un envoi déjà confirmé');
+  await rejectsCode(() => documents(req.id));
+});
+
+test('alerte e-mail : réservée au service, au bon destinataire, au propriétaire confirmé et limitée à 5 essais', async () => {
+  const req = await setupRequest();
+  for (const call of ['select public.liora_emergency_alert_claim($1,$2)', 'select private.liora_emergency_alert_claim($1,$2)']) {
+    await rejectsCode(() => db.query(call, [req.id, GUEST]));
+  }
+  await rejectsCode(() => db.query('select public.liora_emergency_alert_result($1,true)', [req.id]));
+  await asUser();
+  await rejectsCode(() => db.query('select public.liora_emergency_alert_result($1,true)', [req.id]));
+  assert.deepEqual(await claim(req.id, THIRD), { state: 'unavailable' });
+  assert.deepEqual(await claim(THIRD_SESSION), { state: 'unavailable' });
+
+  await db.exec(`reset role; update auth.users set email_confirmed_at=null where id='${OWNER}'`);
+  assert.deepEqual(await claim(req.id), { state: 'no_owner_email' });
+  assert.equal((await list()).requests[0].status, 'alert_failed');
+  await db.exec(`reset role; update auth.users set email_confirmed_at=now() where id='${OWNER}'`);
+  for (let attempt = 1; attempt < 5; attempt += 1) {
+    assert.equal((await claim(req.id)).state, 'send');
+    await alertResult(req.id, false);
+  }
+  assert.deepEqual(await claim(req.id), { state: 'exhausted' });
+  assert.equal((await list()).requests[0].status, 'alert_failed');
+});
+
+test('alerte e-mail non envoyée : le propriétaire peut encore refuser ou autoriser lui-même', async () => {
+  const req = await setupRequest();
+  await asUser();
+  assert.equal((await list()).requests[0].status, 'alert_failed');
+  await decide(req.id, 'approve');
+  const active = (await list()).requests[0];
+  assert.equal(active.status, 'active');
+  assert.equal(Date.parse(active.expiresAt) - Date.parse(active.opensAt), 24 * 3600000);
+  assert.deepEqual(await claim(req.id), { state: 'done', status: 'active' });
+  await asUser();
+  await decide(req.id, 'deny');
+  await asUser(GUEST, GUEST_SESSION);
+  assert.deepEqual(await claim(req.id), { state: 'done', status: 'denied' });
+  await alertResult(req.id, true);
+  assert.equal((await list()).requests[0].status, 'denied', 'Une alerte tardive ne rouvre pas une demande refusée');
 });

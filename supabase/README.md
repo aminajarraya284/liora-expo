@@ -12,7 +12,8 @@ dans l’application ou dans le dépôt public.
 2. Dans SQL Editor, relisez puis exécutez les migrations dans l’ordre de leurs
    noms. `migrations/20261116195329_liora_cloud_trial.sql` crée les snapshots, les
    politiques d’accès, le RPC de synchronisation et le bucket privé `liora-files`.
-   `migrations/20261117211538_liora_emergency_keys.sql` ajoute la clé d’urgence.
+   `migrations/20261117211538_liora_emergency_keys.sql` ajoute la clé d’urgence et
+   `migrations/20261207120000_liora_emergency_alert.sql` son alerte e-mail.
    Le schéma `private` ne doit pas être ajouté aux schémas exposés dans Data API.
 3. Dans Authentication → Email Templates, utilisez les fichiers
    `templates/confirmation.html` et `templates/recovery.html`. Ils contiennent
@@ -139,10 +140,61 @@ Un refus ou une révocation bloque les téléchargements suivants. Le retrait du
 proche ou d’un document autorisé révoque définitivement la clé. Les suppressions
 des comptes concernés suppriment également leurs clés et demandes.
 
-Les demandes apparaissent dans Liora et sont actualisées toutes les 20 secondes
-quand l’application est au premier plan. Les notifications hors application,
-par e-mail ou notification système, restent à intégrer avant une utilisation
-réelle qui dépendrait de la réception immédiate d’une alerte.
+### Alerte e-mail du propriétaire et départ du délai
+
+Quand le proche saisit le code, la demande est enregistrée **sans échéance**
+(`opens_at` et `expires_at` vides, statut `alert_failed`). L’application du proche
+appelle ensuite la fonction Edge `emergency-alert`, qui :
+
+1. vérifie le JWT du proche, puis réserve l’envoi pendant 2 minutes avec
+   `liora_emergency_alert_claim` (rôle `service_role` uniquement ; statut `alerting`) ;
+2. envoie au propriétaire, à l’adresse **confirmée** de son compte Auth, un e-mail
+   sans motif, sans nom de document et sans code ;
+3. seulement si le serveur SMTP répond `250` à la fin du message, appelle
+   `liora_emergency_alert_result(…, true)` : `alert_sent_at = now()`,
+   `opens_at = now() + 48 h`, `expires_at = now() + 72 h`.
+
+En cas de refus SMTP, de coupure, de délai dépassé (30 s), de SMTP non configuré
+ou d’adresse propriétaire non confirmée, l’échec est enregistré et la demande reste
+`alert_failed` : aucun délai, aucun document ni fichier lisible, aussi longtemps
+que nécessaire. Si la confirmation ne peut pas être enregistrée après l’envoi, la
+réservation expire et la demande revient à `alert_failed` (un nouvel essai peut
+alors envoyer un second e-mail). Le proche peut relancer l’alerte depuis Liora
+(5 essais au maximum par demande). Le propriétaire voit la demande dans Liora et
+peut toujours la refuser ou l’autoriser lui-même. Une confirmation répétée ne
+repousse pas l’échéance et une alerte tardive ne rouvre pas une demande refusée.
+Les demandes encore en attente lors de la migration, jamais signalées par e-mail,
+repassent à `alert_failed`.
+
+« Envoi confirmé » signifie que le serveur SMTP a accepté le message ; cela ne
+prouve ni la remise en boîte de réception ni la lecture. Les demandes restent
+aussi visibles dans Liora, actualisées toutes les 20 secondes au premier plan.
+
+#### Configurer l’envoi sur le projet hébergé
+
+Les e-mails Auth et cette alerte peuvent utiliser **le même fournisseur SMTP**,
+mais Supabase ne transmet pas les réglages SMTP d’Auth aux fonctions Edge :
+les identifiants sont à saisir une seconde fois comme secrets de la fonction
+(Dashboard → Edge Functions → Secrets, ou `supabase secrets set`), jamais
+dans le dépôt, dans `.env` de l’application ou dans une variable `EXPO_PUBLIC_*`.
+
+| Secret | Valeur |
+| --- | --- |
+| `LIORA_ALERT_SMTP_HOST` | hôte du fournisseur, par exemple `sandbox.smtp.mailtrap.io` pour les essais |
+| `LIORA_ALERT_SMTP_PORT` | `2525` (défaut) ; **25 et 587 sont bloqués** en sortie des fonctions Edge hébergées |
+| `LIORA_ALERT_SMTP_SECURITY` | `starttls` (défaut) ou `tls` (TLS implicite, port 465) |
+| `LIORA_ALERT_SMTP_USER` / `LIORA_ALERT_SMTP_PASS` | identifiants SMTP du fournisseur |
+| `LIORA_ALERT_SMTP_SENDER` | adresse d’expédition autorisée par le fournisseur |
+| `LIORA_ALERT_SMTP_SENDER_NAME` | facultatif, `LIORA` par défaut |
+| `LIORA_ALERT_TIMEZONE` | facultatif, fuseau des heures écrites dans l’e-mail, `Europe/Paris` par défaut |
+
+Mailtrap Sandbox utilise STARTTLS sur tous ses ports, y compris 465 : gardez
+`starttls` avec le port `2525`. `none` (sans chiffrement) n’est accepté que pour
+un hôte local (Mailpit). Puis déployez la fonction (`verify_jwt = true`) :
+
+```sh
+npx supabase@3.2.0 functions deploy emergency-alert --remote=VOTRE_PROJECT_REF --use-api
+```
 
 La deuxième migration utilise `storage.allow_only_operation('object.get_authenticated')`.
 Cette fonction doit être disponible dans la version Storage du projet.

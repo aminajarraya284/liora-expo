@@ -9,7 +9,7 @@ import { useStore } from '../store';
 import { Btn, Card, Field, Header, Hero, OutlineBtn, Screen, T, useDialog } from '../ui';
 import { C } from '../theme';
 
-const when = (date: string) => new Date(date).toLocaleString('fr-FR');
+const when = (date: string | null) => date ? new Date(date).toLocaleString('fr-FR') : '—';
 
 export default function EmergencyAccess() {
   const { user } = useStore();
@@ -60,6 +60,17 @@ function EmergencyAccessScreen() {
     } finally { inFlight.current = false; setBusy(false); }
   };
 
+  // Le délai de 48 heures ne démarre qu'après l'envoi confirmé de l'e-mail au propriétaire.
+  const sendAlert = async (requestId: string): Promise<string> => {
+    if (!service) return 'Connectez-vous à votre compte en ligne pour prévenir votre proche.';
+    try {
+      await service.alert(requestId);
+      return 'Demande enregistrée. Votre proche a été prévenu par e-mail : le délai de 48 heures a commencé.';
+    } catch (caught) {
+      return caught instanceof Error ? caught.message : 'L’alerte e-mail n’a pas pu être envoyée. L’accès reste fermé.';
+    }
+  };
+
   const connect = () => run(async () => {
     if (user) {
       const accepted = await dialog.confirm({ title: 'Utiliser votre compte en ligne', message: 'Votre session actuelle sera fermée pour vous connecter avec l’adresse e-mail désignée par votre proche.', ok: 'Continuer' });
@@ -87,13 +98,13 @@ function EmergencyAccessScreen() {
             <T v="small" style={{ marginBottom: 12 }}>Compte utilisé : {user.email}</T>
             <Field placeholder="Code transmis par votre proche" accessibilityLabel="Code d’urgence" value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} maxLength={64} editable={!busy} />
             <Field placeholder="Pourquoi avez-vous besoin de ces documents ?" accessibilityLabel="Motif de la demande" value={reason} onChangeText={setReason} multiline maxLength={500} editable={!busy} />
-            <T v="small" style={{ marginBottom: 12 }}>Votre proche verra cette demande dans Liora. Il dispose de 48 heures pour la refuser. L’accès autorisé dure ensuite 24 heures.</T>
+            <T v="small" style={{ marginBottom: 12 }}>Votre proche est prévenu par e-mail et dans Liora. Il dispose de 48 heures pour refuser, à compter de l’envoi confirmé de cet e-mail. Si l’e-mail ne peut pas être envoyé, l’accès ne s’ouvre pas automatiquement. L’accès autorisé dure ensuite 24 heures.</T>
             <Btn label="Demander l’accès" icon="key-outline" loading={busy} disabled={!service} onPress={() => run(async (version) => {
               if (!service) return;
-              await service.request(code, reason);
+              const created = await service.request(code, reason);
               if (version !== actionVersion.current || service !== activeService.current) return;
               setCode(''); setReason('');
-              setFeedback('Demande enregistrée. Retrouvez son état ci-dessous.');
+              setFeedback(created.status === 'alert_failed' ? await sendAlert(created.id) : 'Demande enregistrée. Retrouvez son état ci-dessous.');
               await refresh();
             })} />
           </Card>
@@ -104,7 +115,16 @@ function EmergencyAccessScreen() {
               <Card key={request.id}>
                 <T v="h3">Documents de {request.ownerName || 'votre proche'}</T>
                 <T style={{ marginTop: 6 }}>{EMERGENCY_STATUS_LABEL[request.status]}</T>
-                {request.status === 'waiting' && <T v="small" style={{ marginTop: 6 }}>Ouverture prévue le {when(request.opensAt)} si votre proche accepte ce fonctionnement et ne refuse pas la demande.</T>}
+                {request.status === 'alerting' && <T v="small" style={{ marginTop: 6 }}>L’e-mail d’alerte est en cours d’envoi à votre proche. Le délai de 48 heures commencera dès sa confirmation.</T>}
+                {request.status === 'alert_failed' && <>
+                  <T v="small" style={{ marginTop: 6 }}>Votre proche n’a pas encore pu être prévenu par e-mail. Le délai de 48 heures n’a pas commencé et l’accès ne s’ouvrira pas automatiquement. Votre proche peut toujours accepter la demande depuis Liora.</T>
+                  <OutlineBtn small label="Renvoyer l’alerte e-mail" disabled={busy || !service} style={{ marginTop: 12 }} onPress={() => run(async (version) => {
+                    const message = await sendAlert(request.id);
+                    if (version === actionVersion.current) setFeedback(message);
+                    await refresh();
+                  })} />
+                </>}
+                {request.status === 'waiting' && <T v="small" style={{ marginTop: 6 }}>Votre proche a été prévenu par e-mail le {when(request.alertSentAt)}. Ouverture prévue le {when(request.opensAt)} s’il ne refuse pas la demande.</T>}
                 {request.status === 'active' && <>
                   <T v="small" style={{ marginTop: 6 }}>Accès valable jusqu’au {when(request.expiresAt)}.</T>
                   <Btn small label="Consulter les documents" disabled={busy} style={{ marginTop: 12 }} onPress={() => run(async (version) => {

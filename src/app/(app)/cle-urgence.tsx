@@ -9,7 +9,7 @@ import { C } from '../../theme';
 import { Btn, Card, CardTitle, Checkbox, Field, FormSheet, Header, Hero, Icon, OutlineBtn, Screen, T, useDialog } from '../../ui';
 import { isEmail } from '../../utils/validation';
 
-const dateTime = (value: string) => new Date(value).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const dateTime = (value: string | null) => value ? new Date(value).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 
 export default function EmergencyKeys() {
   const { user } = useStore();
@@ -109,8 +109,8 @@ function EmergencyKeysScreen() {
           <T v="h2" c="#FFFFFF" style={{ flex: 1 }}>Comment fonctionne la Clé 48h ?</T>
         </View>
         <T c="#EDF3F8">Vous choisissez un proche et les documents qu’il pourra consulter. Avec votre code et son compte Liora, il peut demander l’accès si vous êtes indisponible.</T>
-        <T c="#EDF3F8">Vous avez 48 heures pour refuser. Vous pouvez aussi accepter immédiatement. À l’ouverture, l’accès dure 24 heures et vous pouvez révoquer la clé à tout moment.</T>
-        <T v="small" c="#D0DEE9">Les demandes apparaissent dans Liora quand l’application est ouverte.</T>
+        <T c="#EDF3F8">Chaque demande vous est signalée par e-mail, à l’adresse de votre compte Liora. Vous avez 48 heures pour refuser à partir de l’envoi de cet e-mail. Vous pouvez aussi accepter immédiatement. À l’ouverture, l’accès dure 24 heures et vous pouvez révoquer la clé à tout moment.</T>
+        <T v="small" c="#D0DEE9">Si l’e-mail ne peut pas être envoyé, le délai ne commence pas et l’accès ne s’ouvre pas automatiquement. Les demandes apparaissent aussi dans Liora quand l’application est ouverte.</T>
       </View>
 
       {!online && <>
@@ -140,8 +140,9 @@ function EmergencyKeysScreen() {
             <T v="title">{request.procheName}</T>
             <T v="small" style={{ marginTop: 4 }}>{EMERGENCY_STATUS_LABEL[request.status]} · {dateTime(request.requestedAt)}</T>
             <T style={{ marginTop: 10 }}>{request.reason}</T>
-            {request.status === 'waiting' && <>
-              <T v="bodyBold" style={{ marginTop: 10 }}>Vous pouvez refuser jusqu’au {dateTime(request.opensAt)}.</T>
+            {(request.status === 'alerting' || request.status === 'alert_failed') && <T v="bodyBold" style={{ marginTop: 10 }}>L’e-mail d’alerte n’a pas encore été confirmé : aucun délai n’a commencé et l’accès ne s’ouvrira pas sans votre accord.</T>}
+            {(request.status === 'waiting' || request.status === 'alerting' || request.status === 'alert_failed') && <>
+              {request.status === 'waiting' && <T v="bodyBold" style={{ marginTop: 10 }}>E-mail d’alerte envoyé le {dateTime(request.alertSentAt)}. Vous pouvez refuser jusqu’au {dateTime(request.opensAt)}.</T>}
               <View style={{ gap: 10, marginTop: 14 }}>
                 <Btn label="Autoriser maintenant" disabled={busy} onPress={() => decision(request, 'approve')} />
                 <OutlineBtn label="Refuser la demande" color={C.danger} disabled={busy} onPress={() => decision(request, 'deny')} />
@@ -189,9 +190,9 @@ function EmergencyKeysScreen() {
             <OutlineBtn small label="Synchroniser maintenant" icon="cloud-upload-outline" disabled={busy} onPress={() => run(syncNow)} />
           </View>}
           <View style={{ marginTop: 18 }}>
-            <Checkbox checked={consent} onChange={(value) => { if (!busy) setConsent(value); }} label="J’autorise l’accès automatique aux documents cochés après 48 heures sans refus de ma part, pour une durée de 24 heures." />
+            <Checkbox checked={consent} onChange={(value) => { if (!busy) setConsent(value); }} label="J’autorise l’accès automatique aux documents cochés 48 heures après l’e-mail d’alerte envoyé à l’adresse de mon compte, sans refus de ma part, pour une durée de 24 heures." />
           </View>
-          <T v="small" style={{ marginTop: 10 }}>Les demandes sont signalées dans Liora lorsque l’application est ouverte. Le proche pourra conserver les copies qu’il consulte.</T>
+          <T v="small" style={{ marginTop: 10 }}>Les demandes vous sont signalées par e-mail à {user?.email || 'l’adresse de votre compte'} et dans Liora. Sans e-mail envoyé, l’accès ne s’ouvre pas automatiquement. Le proche pourra conserver les copies qu’il consulte.</T>
           <Btn label="Confirmer la création" icon="key-outline" disabled={busy || !consent || !documentIds.length || !selectedProche || syncStatus?.state !== 'synced'} onPress={prepare} style={{ marginTop: 18 }} />
           <OutlineBtn label="Annuler" disabled={busy} style={{ marginTop: 10 }} onPress={() => setFormOpen(false)} />
         </Card>}

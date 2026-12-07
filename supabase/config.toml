@@ -453,3 +453,9 @@ entrypoint = "./functions/delete-account/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/delete-account/*.html" ]
+
+[functions.emergency-alert]
+enabled = true
+verify_jwt = true
+import_map = "./functions/emergency-alert/deno.json"
+entrypoint = "./functions/emergency-alert/index.ts"

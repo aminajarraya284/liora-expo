@@ -8,7 +8,7 @@ import { useEmergencyKeys } from './use-emergency';
 export function EmergencyAlert() {
   const { state } = useEmergencyKeys();
   const router = useRouter();
-  const waiting = state.requests.filter((request) => request.role === 'owner' && request.status === 'waiting').length;
+  const waiting = state.requests.filter((request) => request.role === 'owner' && ['waiting', 'alerting', 'alert_failed'].includes(request.status)).length;
   const active = state.requests.filter((request) => request.role === 'owner' && request.status === 'active').length;
   if (!waiting && !active) return null;
   const title = waiting ? `${waiting} demande${waiting > 1 ? 's' : ''} d’accès d’urgence à examiner` : `${active} accès d’urgence ouvert${active > 1 ? 's' : ''}`;

@@ -5,10 +5,11 @@ import type { CreateEmergencyKey, EmergencyDocument, EmergencyDocuments, Emergen
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const FILE_PATH = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.bin$/;
-const STATUSES = ['waiting', 'active', 'denied', 'revoked', 'expired'];
+const STATUSES = ['alerting', 'alert_failed', 'waiting', 'active', 'denied', 'revoked', 'expired'];
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown, max = 4000): value is string => typeof value === 'string' && value.length <= max;
 const date = (value: unknown): value is string => text(value, 64) && Number.isFinite(Date.parse(value));
+const optionalDate = (value: unknown): value is string | null => value === null || date(value);
 const uuid = (value: unknown): value is string => text(value, 36) && UUID.test(value);
 const ids = (value: unknown): value is string[] => Array.isArray(value) && value.length > 0 && value.length <= 20
   && value.every((id) => text(id, 128) && !!id) && new Set(value).size === value.length;
@@ -29,9 +30,12 @@ export function parseEmergencyKey(value: unknown): EmergencyKey {
 
 export function parseEmergencyRequest(value: unknown): EmergencyRequest {
   if (!record(value) || !uuid(value.id) || !uuid(value.keyId) || !text(value.ownerName) || !text(value.procheName)
-    || !text(value.reason, 500) || !date(value.requestedAt) || !date(value.opensAt) || !date(value.expiresAt)
-    || !STATUSES.includes(String(value.status)) || !['owner', 'recipient'].includes(String(value.role))) throw invalid();
-  return value as EmergencyRequest;
+    || !text(value.reason, 500) || !date(value.requestedAt) || !optionalDate(value.alertSentAt ?? null)
+    || !optionalDate(value.opensAt) || !optionalDate(value.expiresAt) || (value.opensAt === null) !== (value.expiresAt === null)
+    || !STATUSES.includes(String(value.status)) || !['owner', 'recipient'].includes(String(value.role))
+    // Un accès en attente ou ouvert a toujours une échéance calculée par le serveur.
+    || (['waiting', 'active', 'expired'].includes(String(value.status)) && value.opensAt === null)) throw invalid();
+  return { ...value, alertSentAt: value.alertSentAt ?? null } as EmergencyRequest;
 }
 
 export function parseEmergencyState(value: unknown): EmergencyState {
@@ -98,6 +102,19 @@ export function createEmergencyService({ transport, newId, randomCode, hash }: O
     async request(code: string, reason: string): Promise<EmergencyRequest> {
       if (!reason.trim() || reason.trim().length > 500) throw new Error('Indiquez le motif de votre demande en 500 caractères maximum.');
       return parseEmergencyRequest(await rpc('request', { p_code_hash: await hash(normalizeEmergencyCode(code)), p_reason: reason.trim() }));
+    },
+    /**
+     * Demande au serveur d'envoyer l'alerte e-mail au propriétaire. Le délai de 48 heures ne
+     * commence qu'après l'acceptation du message par le serveur SMTP ; en cas d'échec il ne commence pas.
+     */
+    async alert(requestId: string): Promise<void> {
+      validId(requestId);
+      try {
+        const request = await transport.operation();
+        await request('/functions/v1/emergency-alert', 'POST', JSON.stringify({ requestId }));
+      } catch {
+        throw new Error('L’alerte e-mail n’a pas pu être envoyée à votre proche. Le délai de 48 heures n’a pas commencé et l’accès reste fermé. Réessayez dans quelques minutes.');
+      }
     },
     async decide(requestId: string, decision: 'approve' | 'deny'): Promise<void> {
       validId(requestId);
