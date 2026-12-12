@@ -14,6 +14,8 @@ dans l’application ou dans le dépôt public.
    politiques d’accès, le RPC de synchronisation et le bucket privé `liora-files`.
    `migrations/20261117211538_liora_emergency_keys.sql` ajoute la clé d’urgence et
    `migrations/20261207120000_liora_emergency_alert.sql` son alerte e-mail.
+   `migrations/20261212160000_liora_snapshot_conflict.sql` permet au client de
+   reconnaître un conflit de synchronisation sur l’API.
    Le schéma `private` ne doit pas être ajouté aux schémas exposés dans Data API.
 3. Dans Authentication → Email Templates, utilisez les fichiers
    `templates/confirmation.html` et `templates/recovery.html`. Ils contiennent
@@ -98,8 +100,9 @@ node --test tests/auth-email-local.mjs   # environ 3 minutes
   `{ "v": 1, "data": { ... }, "changeId": "UUID" }`, au maximum 2 Mio.
 - La révision `0` crée uniquement un snapshot absent. Pour une modification, la
   révision doit correspondre à celle déjà lue. Un autre appareil ayant écrit
-  depuis provoque le code SQL `40001` ; le client doit présenter le conflit, pas
-  remplacer silencieusement les informations distantes.
+  depuis provoque le code SQL `40001`. L’API renvoie HTTP 409 avec le code JSON
+  `40001`. Le client relit alors la dernière sauvegarde et présente le conflit
+  pour que la personne puisse choisir la version à conserver.
 - Le RPC renvoie une ligne `{ revision, updated_at }`. `changeId` permet au
   client de reconnaître sa propre sauvegarde après une réponse réseau perdue.
 - Les fichiers sont immuables dans `liora-files`, avec un chemin

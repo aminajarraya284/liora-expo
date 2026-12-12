@@ -13,6 +13,7 @@ const SA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const SB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const db = new PGlite();
 const migration = new URL('../migrations/20261116195329_liora_cloud_trial.sql', import.meta.url);
+const conflictMigration = new URL('../migrations/20261212160000_liora_snapshot_conflict.sql', import.meta.url);
 const payload = (changeId = 'change-1') => ({ v: 1, data: { profile: { firstName: 'Fictitious' } }, changeId });
 const save = (revision, body = payload()) => db.query('select * from public.liora_save_snapshot($1,$2::jsonb)', [revision, JSON.stringify(body)]);
 const scalar = async (sql) => Object.values((await db.query(sql)).rows[0])[0];
@@ -29,6 +30,7 @@ async function rejectsCode(operation, code) {
   await db.exec('rollback to savepoint expected_rejection; release savepoint expected_rejection');
   assert.ok(error, 'La requête aurait dû être refusée');
   assert.equal(error.code, code);
+  return error;
 }
 
 before(async () => {
@@ -50,6 +52,7 @@ before(async () => {
     grant select,insert,update,delete on storage.objects to anon,authenticated;
   `);
   await db.exec(await readFile(migration, 'utf8'));
+  await db.exec(await readFile(conflictMigration, 'utf8'));
 });
 
 beforeEach(async () => {
@@ -83,6 +86,25 @@ test('SQL : deux comptes séparés et réservation atomique de révision', async
   assert.equal((await save(0)).rows[0].revision, 1);
   await asUser(A, SA);
   assert.equal(await scalar('select revision from public.liora_snapshots'), 2);
+});
+
+test('API : une révision périmée renvoie HTTP 409 sans écraser la dernière sauvegarde', async () => {
+  await db.exec("set local request.method = 'POST'");
+  await asUser(A, SA);
+  assert.equal((await save(0)).rows[0].revision, 1);
+  assert.equal((await save(1, payload('depuis-B'))).rows[0].revision, 2);
+  for (const obsolete of [0, 1]) {
+    const error = await rejectsCode(() => save(obsolete, payload('depuis-A')), 'PGRST');
+    assert.deepEqual(JSON.parse(error.detail), { status: 409, headers: {} });
+    assert.deepEqual(JSON.parse(error.message), { code: '40001', message: 'Snapshot revision conflict' });
+  }
+  assert.equal(await scalar("select payload->>'changeId' from public.liora_snapshots"), 'depuis-B');
+  await rejectsCode(() => save(-1), '22023');
+  assert.equal((await save(2, payload('reprise'))).rows[0].revision, 3);
+  await asUser(B, SB);
+  assert.equal(await scalar('select count(*)::integer from public.liora_snapshots'), 0);
+  await asUser(A, SB);
+  await rejectsCode(() => save(3), '42501');
 });
 
 test('SQL : charge utile invalide et surcharge refusées', async () => {
