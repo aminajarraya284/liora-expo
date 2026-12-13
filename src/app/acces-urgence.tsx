@@ -60,15 +60,15 @@ function EmergencyAccessScreen() {
     } finally { inFlight.current = false; setBusy(false); }
   };
 
-  // Le délai de 48 heures ne démarre qu'après l'envoi confirmé de l'e-mail au propriétaire.
-  const sendAlert = async (requestId: string): Promise<string> => {
-    if (!service) return 'Connectez-vous à votre compte en ligne pour prévenir votre proche.';
+  // Seule la fiche actualisée peut indiquer si le délai court encore.
+  const sendAlert = async (requestId: string) => {
+    if (!service) return;
     try {
       await service.alert(requestId);
-      return 'Demande enregistrée. Votre proche a été prévenu par e-mail : le délai de 48 heures a commencé.';
-    } catch (caught) {
-      return caught instanceof Error ? caught.message : 'L’alerte e-mail n’a pas pu être envoyée. L’accès reste fermé.';
+    } catch {
+      // Même en cas de réponse perdue, le serveur peut avoir confirmé l’envoi.
     }
+    await refresh();
   };
 
   const connect = () => run(async () => {
@@ -104,8 +104,8 @@ function EmergencyAccessScreen() {
               const created = await service.request(code, reason);
               if (version !== actionVersion.current || service !== activeService.current) return;
               setCode(''); setReason('');
-              setFeedback(created.status === 'alert_failed' ? await sendAlert(created.id) : 'Demande enregistrée. Retrouvez son état ci-dessous.');
-              await refresh();
+              if (created.status === 'alert_failed') await sendAlert(created.id);
+              else await refresh();
             })} />
           </Card>
           <View style={{ gap: 12, marginTop: 16 }}>
@@ -114,15 +114,11 @@ function EmergencyAccessScreen() {
             {recipientRequests.map((request) => (
               <Card key={request.id}>
                 <T v="h3">Documents de {request.ownerName || 'votre proche'}</T>
-                <T style={{ marginTop: 6 }}>{EMERGENCY_STATUS_LABEL[request.status]}</T>
+                <T accessibilityLiveRegion="polite" style={{ marginTop: 6 }}>{EMERGENCY_STATUS_LABEL[request.status]}</T>
                 {request.status === 'alerting' && <T v="small" style={{ marginTop: 6 }}>L’e-mail d’alerte est en cours d’envoi à votre proche. Le délai de 48 heures commencera dès sa confirmation.</T>}
                 {request.status === 'alert_failed' && <>
                   <T v="small" style={{ marginTop: 6 }}>Votre proche n’a pas encore pu être prévenu par e-mail. Le délai de 48 heures n’a pas commencé et l’accès ne s’ouvrira pas automatiquement. Votre proche peut toujours accepter la demande depuis Liora.</T>
-                  <OutlineBtn small label="Renvoyer l’alerte e-mail" disabled={busy || !service} style={{ marginTop: 12 }} onPress={() => run(async (version) => {
-                    const message = await sendAlert(request.id);
-                    if (version === actionVersion.current) setFeedback(message);
-                    await refresh();
-                  })} />
+                  <OutlineBtn small label="Renvoyer l’alerte e-mail" disabled={busy || !service} style={{ marginTop: 12 }} onPress={() => run(() => sendAlert(request.id))} />
                 </>}
                 {request.status === 'waiting' && <T v="small" style={{ marginTop: 6 }}>Votre proche a été prévenu par e-mail le {when(request.alertSentAt)}. Ouverture prévue le {when(request.opensAt)} s’il ne refuse pas la demande.</T>}
                 {request.status === 'active' && <>
