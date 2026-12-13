@@ -17,6 +17,24 @@ function deferred<T = void>() {
 }
 
 describe('cloud : transport isolé par session', () => {
+  test('x-upsert est réservé aux envois de fichiers et absent des alertes web', async () => {
+    const headers: Headers[] = [];
+    const transport = createCloudTransport({
+      ...BASE,
+      fetchFn: async (_url, init) => {
+        headers.push(new Headers(init?.headers));
+        return Response.json({});
+      },
+    });
+    const request = await transport.operation();
+    const path = `/storage/v1/object/liora-files/${USER}/example.bin`;
+    await request('/functions/v1/emergency-alert', 'POST', '{}');
+    await request('/rest/v1/liora_snapshots');
+    await request(path, 'GET', undefined, true);
+    await request(path, 'POST', Uint8Array.of(1).buffer);
+    assert.deepEqual(headers.map((h) => h.get('x-upsert')), [null, null, null, 'false']);
+  });
+
   test('l’opération capture le JWT et conserve le même compte pour tous ses appels', async () => {
     let session = { userId: USER, accessToken: JWT };
     const seen: string[] = [];

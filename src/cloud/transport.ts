@@ -102,12 +102,15 @@ export function createCloudTransport({ url, publishableKey, userId, getSession, 
           controller.signal.addEventListener('abort', rejectAbort, { once: true });
         });
         const execute = async () => {
+          const uploading = method === 'POST' && path.startsWith('/storage/v1/object/');
           const response = await fetchFn(endpoint, {
             method, body, signal: controller.signal, redirect: 'error', cache: 'no-store', credentials: 'omit',
             headers: {
               apikey: publishableKey, Authorization: `Bearer ${jwt}`,
               'Content-Type': body instanceof ArrayBuffer ? 'application/octet-stream' : 'application/json',
-              Accept: binary ? 'application/octet-stream' : 'application/json', 'x-upsert': 'false',
+              Accept: binary ? 'application/octet-stream' : 'application/json',
+              // Edge Functions do not allow Storage's x-upsert header in browser preflights.
+              ...(uploading ? { 'x-upsert': 'false' } : {}),
             },
           });
           checkActive(controller.signal);
