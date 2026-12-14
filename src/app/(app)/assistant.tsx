@@ -9,7 +9,7 @@ import { createToolRunner } from '../../features/assistant/tools';
 import { nowHHMM, openLink, telUrl, todayISO, uid } from '../../lib';
 import { useStore } from '../../store';
 import { C, F } from '../../theme';
-import { Btn, Card, CircleBtn, Header, Icon, NATIVE_DRIVER, OutlineBtn, PressableScale, Screen, T, useBack, useColors, useDialog, usePalette } from '../../ui';
+import { Btn, Card, CircleBtn, Header, Icon, Miniature, NATIVE_DRIVER, OutlineBtn, PressableScale, Screen, T, useBack, useColors, useDialog, usePalette } from '../../ui';
 import { useAnimatedValue } from '../../components/motion';
 
 type ChatItem =
@@ -54,7 +54,8 @@ function Notice({ icon, title, text, children }: { icon: string; title: string; 
   const palette = usePalette();
   return (
     <Card style={{ alignItems: 'center', paddingVertical: 24, marginTop: 8 }}>
-      <Icon name={icon} size={52} color={palette.ink} />
+      <Miniature name="assistant" size={104} />
+      <Icon name={icon} size={24} color={palette.ink} />
       <T v="h2" center style={{ marginTop: 10 }}>{title}</T>
       <T center style={{ marginTop: 8, marginBottom: 18 }}>{text}</T>
       <View style={{ alignSelf: 'stretch', gap: 10 }}>{children}</View>
@@ -181,7 +182,7 @@ export default function Assistant() {
           onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
           {items.length === 0 && (
             <View style={{ alignItems: 'center', marginTop: 12, gap: 8 }}>
-              <Icon name="sparkles" size={44} color={palette.ink} />
+              <Miniature name="assistant" size={96} />
               <T v="h2" center>Bonjour {data.profile.firstName}</T>
               <T center style={{ marginBottom: 8 }}>Je suis LIORA. Que puis-je faire pour vous ?</T>
               <View style={{ alignSelf: 'stretch', gap: 10 }}>

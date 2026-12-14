@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useStore } from '../state/store';
+import { Appear } from './motion';
 import { C, shadow } from '../theme';
 import { Icon } from './icons';
 import { T } from './text';
@@ -23,6 +25,7 @@ export const useDialog = () => useContext(DialogContext);
 const IOS_MODAL_DELAY = Platform.OS === 'ios' ? 400 : 0;
 
 export function DialogProvider({ children }: { children: React.ReactNode }) {
+  const { reduceMotion } = useStore();
   const [state, setState] = useState<DialogState>(null);
 
   const api = useMemo<DialogApi>(() => {
@@ -59,34 +62,36 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
   return (
     <DialogContext.Provider value={api}>
       {children}
-      <Modal visible={!!state} transparent animationType="fade" onRequestClose={dismiss} statusBarTranslucent>
+      <Modal visible={!!state} transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={dismiss} statusBarTranslucent>
         <Pressable style={st.backdrop} onPress={dismiss} accessibilityLabel="Fermer">
-          <Pressable style={[st.dialog, shadow(0.25)]} onPress={() => {}} accessibilityViewIsModal>
-            <T v="h3" center accessibilityRole="header">{state?.title}</T>
-            {!!state?.message && <T center style={{ marginTop: 8 }}>{state.message}</T>}
-            <View style={{ flexDirection: state?.vertical ? 'column' : 'row', gap: 10, marginTop: 18 }}>
-              {state?.buttons.map((button) => {
-                const filled = button.primary || (button.danger && !state.vertical);
-                return (
-                  <Pressable
-                    key={button.label}
-                    onPress={() => press(button)}
-                    accessibilityRole="button"
-                    accessibilityLabel={button.label}
-                    style={({ pressed }) => [
-                      st.button,
-                      !state.vertical && { flex: 1 },
-                      button.primary && { backgroundColor: C.primary, borderColor: C.primary },
-                      button.danger && !state.vertical && { backgroundColor: C.danger, borderColor: C.danger },
-                      pressed && { opacity: 0.75 },
-                    ]}>
-                    {!!button.icon && <Icon name={button.icon} size={20} color={button.danger ? C.danger : C.primary} />}
-                    <T v="bodyBold" c={filled ? '#fff' : button.danger ? C.danger : C.title}>{button.label}</T>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </Pressable>
+          {state && <Appear style={{ width: '100%', maxWidth: 400 }} tilt={-24}>
+            <Pressable style={[st.dialog, shadow(0.25)]} onPress={() => {}} accessibilityViewIsModal>
+              <T v="h3" center accessibilityRole="header">{state?.title}</T>
+              {!!state?.message && <T center style={{ marginTop: 8 }}>{state.message}</T>}
+              <View style={{ flexDirection: state?.vertical ? 'column' : 'row', gap: 10, marginTop: 18 }}>
+                {state?.buttons.map((button) => {
+                  const filled = button.primary || (button.danger && !state.vertical);
+                  return (
+                    <Pressable
+                      key={button.label}
+                      onPress={() => press(button)}
+                      accessibilityRole="button"
+                      accessibilityLabel={button.label}
+                      style={({ pressed }) => [
+                        st.button,
+                        !state.vertical && { flex: 1 },
+                        button.primary && { backgroundColor: C.primary, borderColor: C.primary },
+                        button.danger && !state.vertical && { backgroundColor: C.danger, borderColor: C.danger },
+                        pressed && { opacity: 0.75 },
+                      ]}>
+                      {!!button.icon && <Icon name={button.icon} size={20} color={button.danger ? C.danger : C.primary} />}
+                      <T v="bodyBold" c={filled ? '#fff' : button.danger ? C.danger : C.title}>{button.label}</T>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </Pressable>
+          </Appear>}
         </Pressable>
       </Modal>
     </DialogContext.Provider>
@@ -94,7 +99,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
 }
 
 const st = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(60,20,35,0.4)', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(10,29,57,0.42)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   dialog: { width: '100%', maxWidth: 400, backgroundColor: C.ivory, borderRadius: 24, padding: 22 },
   button: {
     minHeight: 52, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: '#fff',

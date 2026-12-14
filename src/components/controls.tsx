@@ -31,7 +31,7 @@ export function Btn({
       style={[{ opacity: disabled ? 0.5 : 1 }, style]}>
       <LinearGradient colors={palette.btn} style={[st.btn, small && st.btnSmall, { backgroundColor: palette.btn[1] }, shadow(0.18)]}>
         {loading ? <ActivityIndicator color={palette.onBtn} /> : !!icon && <Icon name={icon} size={small ? 20 : 26} color={palette.onBtn} />}
-        <T v={small ? 'bodyBold' : 'btn'} c={palette.onBtn} style={chevron ? { flex: 1 } : undefined} numberOfLines={1}>{label}</T>
+        <T v={small ? 'bodyBold' : 'btn'} c={palette.onBtn} style={chevron ? { flex: 1 } : { flexShrink: 1 }} center>{label}</T>
         {chevron && <Icon name="chevron-forward" size={22} color={palette.onBtn} />}
       </LinearGradient>
     </PressableScale>
@@ -56,7 +56,7 @@ export function OutlineBtn({
       style={[{ opacity: disabled ? 0.5 : 1 }, style]}
       contentStyle={[st.outline, { borderColor: fill ? 'transparent' : ink, backgroundColor: fill ?? C.ivorySoft }, small && st.outlineSmall]}>
       {!!icon && <Icon name={icon} size={small ? 20 : 26} color={ink} />}
-      <T v={small ? 'small' : 'btn'} c={C.title} style={{ fontFamily: small ? F.semi : F.bold }} numberOfLines={1}>{label}</T>
+      <T v={small ? 'small' : 'btn'} c={C.title} style={{ fontFamily: small ? F.semi : F.bold, flexShrink: 1 }} center>{label}</T>
     </PressableScale>
   );
 }
@@ -190,13 +190,15 @@ export function Row({
   );
   if (!onPress) return <View style={st.row}>{content}</View>;
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
+      scaleTo={0.98}
+      haptic={false}
       accessibilityRole="button"
       accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
-      style={({ pressed }) => [st.row, pressed && { opacity: 0.6 }]}>
+      contentStyle={st.row}>
       {content}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -228,15 +230,15 @@ export function Empty({ icon, text }: { icon: string; text: string }) {
 }
 
 const st = StyleSheet.create({
-  btn: { borderBottomWidth: 3, borderBottomColor: 'rgba(0,0,0,0.22)', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.36)', minHeight: 60, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 22 },
+  btn: { paddingVertical: 8, borderBottomWidth: 3, borderBottomColor: 'rgba(0,0,0,0.22)', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.36)', minHeight: 60, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 22 },
   btnSmall: { minHeight: 50, borderRadius: 14, paddingHorizontal: 14 },
-  outline: { minHeight: 56, borderRadius: 18, borderWidth: 1.5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 18 },
+  outline: { paddingVertical: 8, minHeight: 56, borderRadius: 18, borderWidth: 1.5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 18 },
   outlineSmall: { minHeight: 50, borderRadius: 14, paddingHorizontal: 10 },
   field: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, borderRadius: 16, borderWidth: 1.5, backgroundColor: C.field, paddingHorizontal: 16 },
   input: { flex: 1, fontFamily: F.reg, paddingVertical: 10, minWidth: 0, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
   checkboxRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   checkbox: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
-  track: { width: 56, height: 32, borderRadius: 16, padding: 3 },
+  track: { boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.18)', width: 56, height: 32, borderRadius: 16, padding: 3 },
   knob: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.25)' },
   check: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   checkOff: { borderWidth: 2, borderColor: '#B9A9AD', backgroundColor: '#fff' },

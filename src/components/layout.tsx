@@ -2,14 +2,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Speech from 'expo-speech';
 import React, { useCallback, useMemo } from 'react';
-import { Image, Pressable, ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Image, Pressable, ScrollView, type StyleProp, StyleSheet, View, type ViewStyle, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SECTIONS, type SectionKey, type TabGroup, TABS } from '../sections';
 import { useStore } from '../state/store';
 import { TAB_ICONS } from '../tab-icons';
 import { C, F, shadow, type Tint, TINTS } from '../theme';
 import { Icon, IconTile, SectionIcon } from './icons';
-import { Appear, Pop, tap } from './motion';
+import { Appear, Pop, PressableScale, tap } from './motion';
 import { BookTitle, usePhotosEnabled } from './photo-banner';
 import { T, useColors } from './text';
 import { SectionContext, usePalette, useSection } from './tint';
@@ -35,12 +35,13 @@ export function useBack(fallback = '/accueil') {
   return useCallback(() => (router.canGoBack() ? router.back() : router.replace(fallback as never)), [router, fallback]);
 }
 
-function TabBar({ active }: { active?: SectionKey }) {
+function TabBar({ active, voice }: { active?: SectionKey; voice: boolean }) {
+  const compact = useWindowDimensions().width < 380;
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const colors = useColors();
   return (
-    <View style={[st.tabbar, { paddingBottom: Math.max(insets.bottom, 10), borderTopColor: colors.line }]} accessibilityRole="tablist">
+    <View style={[st.tabbar, compact && { gap: 1, paddingHorizontal: 3 }, { paddingBottom: Math.max(insets.bottom, 10), borderTopColor: colors.line }]} accessibilityRole="tablist">
       {TABS.map((key) => {
         const section = SECTIONS[key];
         // Chaque onglet a sa propre couleur, qu'il soit sélectionné ou non.
@@ -55,29 +56,31 @@ function TabBar({ active }: { active?: SectionKey }) {
           else router.replace(section.href as never);
         };
         return (
-          <Pressable
-            key={key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={section.label}
-            onPress={open}
-            style={[st.tab, on && { backgroundColor: palette.soft, borderColor: palette.btn[1] }]}>
-            {on && <View style={[st.tabMark, { backgroundColor: palette.btn[1] }]} />}
-            {picture ? (
-              on ? (
-                <Pop trigger={key}><Image source={picture} style={{ width: 38, height: 38 }} resizeMode="contain" accessible={false} /></Pop>
+          <React.Fragment key={key}>
+            {voice && key === 'proches' && <VoiceFab docked />}
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={section.label}
+              onPress={open}
+              style={[st.tab, on && { backgroundColor: palette.soft, borderColor: palette.btn[1] }]}>
+              {on && <View style={[st.tabMark, { backgroundColor: palette.btn[1] }]} />}
+              {picture ? (
+                on ? (
+                  <Pop trigger={key}><Image source={picture} style={{ width: 38, height: 38 }} resizeMode="contain" accessible={false} /></Pop>
+                ) : (
+                  <Image source={picture} style={{ width: 34, height: 34 }} resizeMode="contain" accessible={false} />
+                )
               ) : (
-                <Image source={picture} style={{ width: 34, height: 34 }} resizeMode="contain" accessible={false} />
-              )
-            ) : (
-              <View style={[st.tabIcon, { backgroundColor: on ? palette.btn[1] : palette.soft }]}>
-                <Icon name={section.iconOn} size={20} color={on ? '#fff' : palette.ink} />
-              </View>
-            )}
-            <T v="small" c={on ? palette.ink : colors.text} style={{ fontFamily: on ? F.bold : F.semi }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-              {section.label}
-            </T>
-          </Pressable>
+                <View style={[st.tabIcon, { backgroundColor: on ? palette.btn[1] : palette.soft }]}>
+                  <Icon name={section.iconOn} size={20} color={on ? '#fff' : palette.ink} />
+                </View>
+              )}
+              <T v="small" c={on ? palette.ink : colors.text} style={[{ fontFamily: on ? F.bold : F.semi }, compact && voice && { fontSize: 14 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                {section.label}
+              </T>
+            </Pressable>
+          </React.Fragment>
         );
       })}
     </View>
@@ -111,7 +114,7 @@ export function Screen({
   const context = useMemo(() => ({ tint: pageTint, section }), [pageTint, section]);
   const bar = !!tab || (!!section && section !== 'assistant');
   const fab = voice && !!section && section !== 'assistant';
-  const padding = { paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: bar || footer ? (fab ? 84 : 16) : insets.bottom + 20 };
+  const padding = { paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: bar || footer ? 16 : insets.bottom + 20 };
   return (
     <SectionContext.Provider value={context}>
       <LinearGradient colors={TINTS[pageTint].wash} style={{ flex: 1 }}>
@@ -128,8 +131,7 @@ export function Screen({
             <Appear style={[padding, { flex: 1 }]}>{children}</Appear>
           )}
           {!!footer && <View style={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: bar ? 10 : insets.bottom + 12 }}>{footer}</View>}
-          {bar && <TabBar active={section} />}
-          {fab && <VoiceFab bottom={(bar ? 100 : insets.bottom + 16) + (footer ? 78 : 0)} />}
+          {bar && <TabBar active={section} voice={fab} />}
         </View>
       </LinearGradient>
     </SectionContext.Provider>
@@ -137,11 +139,10 @@ export function Screen({
 }
 
 /**
- * Assistant vocal, toujours à portée de main : un petit bouton rond, discret,
- * en bas à droite de chaque écran. Il ouvre la conversation ; un appui long
- * lit à voix haute ce que fait la page.
+ * L’assistant garde sa place entre les onglets sans masquer les actions.
+ * Sur l’accueil, une grande commande reprend les mêmes gestes.
  */
-export function VoiceFab({ bottom }: { bottom?: number }) {
+export function VoiceFab({ docked = false }: { docked?: boolean }) {
   const router = useRouter();
   const { settings } = useStore();
   const { section } = useSection();
@@ -160,52 +161,47 @@ export function VoiceFab({ bottom }: { bottom?: number }) {
       accessibilityRole="button"
       accessibilityLabel="Parler à LIORA"
       accessibilityHint="Ouvre l’assistant. Appui long : lecture de la page."
-      hitSlop={8}
-      style={({ pressed }) => [bottom === undefined ? {
+      hitSlop={docked ? 0 : 8}
+      style={({ pressed }) => [!docked ? {
         minHeight: 60, borderRadius: 20, flexDirection: 'row', gap: 12, alignItems: 'center', justifyContent: 'center',
         borderBottomWidth: 3, borderColor: '#0B203A', marginVertical: 14,
-      } : st.fab, { bottom, backgroundColor: palette.btn[1], opacity: pressed ? 0.75 : settings.simple ? 1 : 0.92 }, shadow(0.3)]}>
+      } : st.fab, { backgroundColor: palette.btn[1], opacity: pressed ? 0.75 : settings.simple ? 1 : 0.92 }, shadow(0.3)]}>
       <Icon name="mic" size={24} color="#FFFFFF" />
-      {bottom === undefined && <T v="btn" c="#FFFFFF">Parler à Liora</T>}
+      {!docked && <T v="btn" c="#FFFFFF">Parler à Liora</T>}
     </Pressable>
   );
 }
 
 export function CircleBtn({ icon, onPress, label }: { icon: string; onPress?: () => void; label: string }) {
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={8}
-      style={({ pressed }) => [st.circleBtn, shadow(0.12), pressed && { opacity: 0.7 }]}>
+    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
+      scaleTo={0.9} hitSlop={6} contentStyle={[st.circleBtn, shadow(0.12)]}>
       <Icon name={icon} size={22} color={C.title} />
-    </Pressable>
+    </PressableScale>
   );
 }
 
 /**
- * Barre du haut, dans la couleur de la rubrique : un bouton « Retour » écrit
- * en toutes lettres, le titre de la page et, au besoin, un bouton d'action.
+ * Sur les écrans étroits, la flèche garde son nom accessible et laisse la place au titre.
  */
 export function Header({ title, right, back = true, fallback, left }: { title?: string; right?: React.ReactNode; back?: boolean; fallback?: string; left?: React.ReactNode }) {
   const goBack = useBack(fallback);
+  const compact = useWindowDimensions().width < 365 || (title?.length ?? 0) > 13;
   const insets = useSafeAreaInsets();
   const palette = usePalette();
   return (
-    <View style={[st.header, { backgroundColor: palette.btn[1], marginTop: -(insets.top + 8), paddingTop: insets.top + 10 }]}>
+    <LinearGradient colors={palette.btn} start={{ x: 0, y: 0 }} end={{ x: 0.75, y: 1 }} style={[st.header, shadow(0.16), { backgroundColor: palette.btn[1], marginTop: -(insets.top + 8), paddingTop: insets.top + 10 }]}>
       {left ?? (back ? (
-        <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Retour" hitSlop={6} style={({ pressed }) => [st.backBtn, pressed && { opacity: 0.7 }]}>
+        <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Retour" hitSlop={6} style={({ pressed }) => [st.backBtn, compact && { width: 48, justifyContent: 'center', paddingLeft: 0, paddingRight: 0 }, pressed && { opacity: 0.7 }]}>
           <Icon name="chevron-back" size={22} color={palette.ink} />
-          <T v="bodyBold" c={palette.ink}>Retour</T>
+          {!compact && <T v="bodyBold" c={palette.ink}>Retour</T>}
         </Pressable>
       ) : null)}
       <View style={{ flex: 1, paddingHorizontal: 8 }}>
-        {/* Taille fixe : le titre reste entier même avec « Grand texte ». */}
-        {!!title && <T v="h2" c="#FFFFFF" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontSize: 22, lineHeight: 30 }} accessibilityRole="header">{title}</T>}
+        {!!title && <T v="h2" c="#FFFFFF" style={{ fontSize: compact ? 20 : 22, lineHeight: 28 }} accessibilityRole="header">{title}</T>}
       </View>
       {right}
-    </View>
+    </LinearGradient>
   );
 }
 
@@ -220,7 +216,7 @@ export function Hero({
   const { section } = useSection();
   const photosEnabled = usePhotosEnabled();
   const glyph = icon ?? (section ? SECTIONS[section].icon : 'ellipse-outline');
-  if (photosEnabled) return <BookTitle title={title} subtitle={subtitle} icon={glyph} tint={tint} />;
+  if (photosEnabled) return <BookTitle title={title} subtitle={subtitle} model={glyph === 'key-outline' ? 'cle' : section} tint={tint} />;
   // Sans icône imposée, la rubrique montre son illustration en relief.
   const art = !icon && !tint && section ? section : undefined;
   if (center) {
@@ -287,6 +283,6 @@ const st = StyleSheet.create({
   tabMark: { position: 'absolute', top: 0, width: 28, height: 3, borderRadius: 2 },
   circleBtn: { borderBottomWidth: 2, borderColor: C.goldSoft, width: 48, height: 48, borderRadius: 24, backgroundColor: C.ivory, alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: 22, borderWidth: 1, borderBottomWidth: 3 },
-  fab: { position: 'absolute', right: 14, width: 52, height: 52, borderRadius: 26, borderWidth: 2, borderColor: C.goldSoft, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
+  fab: { alignSelf: 'center', width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderColor: C.goldSoft, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 26, marginBottom: 10, paddingHorizontal: 4 },
 });

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { HEALTH_FIELDS, PERSONAL_FIELDS, PROFILE_FIELDS } from '../../forms';
 import { openLink, telUrl } from '../../lib';
 import { useStore } from '../../store';
@@ -33,6 +33,7 @@ export default function Profil() {
   const router = useRouter();
   const dialog = useDialog();
   const palette = usePalette('bordeaux');
+  const compact = useWindowDimensions().width < 365;
   const photosEnabled = usePhotosEnabled();
   const [sheet, setSheet] = useState<null | 'profile' | 'personal' | 'health'>(null);
   const profile = data.profile;
@@ -48,7 +49,7 @@ export default function Profil() {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <MenuBtn />
-          <Logo size={24} />
+          <Logo size={compact ? 19 : 24} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <SosBtn />

@@ -4,7 +4,7 @@ import { Equalizer } from '../../features/radio/Equalizer';
 import { type RadioStatus, useRadio } from '../../features/radio/RadioProvider';
 import { type Station, STATIONS } from '../../features/radio/stations';
 import { C, shadow, TINTS } from '../../theme';
-import { Card, CircleBtn, Header, Icon, Screen, SectionTitle, T, useColors, useDialog, usePalette } from '../../ui';
+import { Card, CircleBtn, Header, Icon, Miniature, Screen, SectionTitle, T, useColors, useDialog, usePalette } from '../../ui';
 
 const STATUS_TEXT: Record<RadioStatus, string> = {
   idle: 'Choisissez une station',
@@ -34,15 +34,17 @@ const CREAM = '#FBF3E2';
 function RadioSet({ station, status, onToggle, onStop }: { station: Station | null; status: RadioStatus; onToggle: () => void; onStop: () => void }) {
   const active = status === 'playing' || status === 'loading';
   return (
-    <View style={[{ backgroundColor: WOOD, borderRadius: 28, padding: 14, borderWidth: 2, borderColor: WOOD_DARK }, shadow(0.3)]}>
+    <View style={[{ backgroundColor: WOOD, borderRadius: 28, padding: 14, borderWidth: 2, borderBottomWidth: 6, borderColor: WOOD_DARK }, shadow(0.3)]}>
       <View style={{ backgroundColor: CREAM, borderRadius: 18, borderWidth: 2, borderColor: C.gold, paddingVertical: 14, paddingHorizontal: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1 }}>
             <T v="small" c={WOOD_DARK} style={{ letterSpacing: 1 }}>STATION</T>
-            <T v="h2" c={WOOD_DARK} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{station?.name ?? 'Aucune station'}</T>
+            <T v="h2" c={WOOD_DARK}>{station?.name ?? 'Aucune station'}</T>
             <T c={WOOD_DARK} accessibilityLiveRegion="polite">{STATUS_TEXT[status]}</T>
           </View>
-          {status === 'loading' ? <ActivityIndicator color={WOOD_DARK} /> : <Equalizer playing={status === 'playing'} color={WOOD} />}
+          {status === 'loading' ? <ActivityIndicator color={WOOD_DARK} /> : active
+            ? <Equalizer playing color={WOOD} />
+            : <Miniature name="radio" size={78} />}
         </View>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 22, marginTop: 14 }}>
@@ -57,7 +59,7 @@ function RadioSet({ station, status, onToggle, onStop }: { station: Station | nu
           accessibilityLabel={active ? 'Pause' : 'Lecture'}
           accessibilityState={{ disabled: !station }}
           style={({ pressed }) => [{ alignItems: 'center', opacity: !station ? 0.55 : pressed ? 0.8 : 1 }]}>
-          <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: CREAM, borderWidth: 3, borderColor: C.gold, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 84, height: 84, borderRadius: 42, boxShadow: '0 5px 0 #51311A', backgroundColor: CREAM, borderWidth: 3, borderColor: C.gold, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name={active ? 'pause' : 'play'} size={40} color={WOOD_DARK} />
           </View>
           <T v="bodyBold" c={CREAM} style={{ marginTop: 6 }}>{active ? 'Pause' : 'Lecture'}</T>

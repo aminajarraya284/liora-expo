@@ -5,7 +5,7 @@ import { Card, CircleBtn, Icon, Logo, BookTitle, Screen, T, useBack, usePhotosEn
 
 /** Gabarit commun aux écrans Connexion, Créer un compte et Mot de passe oublié. */
 export function AuthShell({
-  title, tint, back, speak, badgeIcon, cardTitle, cardText, children, below,
+  title, tint, back, speak, badgeIcon, cardTitle, cardText, children, below, action,
 }: {
   title: string;
   /** Couleur de l'écran : rose pour la connexion, or pour l'inscription, violet pour le mot de passe oublié. */
@@ -17,6 +17,7 @@ export function AuthShell({
   cardText: string;
   children: React.ReactNode;
   below?: React.ReactNode;
+  action?: React.ReactNode;
 }) {
   const goBack = useBack('/login');
   const photosEnabled = usePhotosEnabled();
@@ -30,9 +31,12 @@ export function AuthShell({
           <View style={{ width: 44 }} />
         </View>
         {photosEnabled ? (
-          <BookTitle title={title} />
+          <BookTitle title={title} action={action} model={badgeIcon === 'lock-closed-outline' ? 'cle' : badgeIcon === 'person-add-outline' ? 'inscription' : 'accueil'} />
         ) : (
-          <T v="h1" style={{ fontSize: 32, marginLeft: 6, marginVertical: 18 }} accessibilityRole="header">{title}</T>
+          <View style={{ marginVertical: 16 }}>
+            <T v="h1" accessibilityRole="header">{title}</T>
+            {action}
+          </View>
         )}
         <Card pad={18}>
           <View style={{ flexDirection: 'row', gap: 14, marginBottom: 18 }}>

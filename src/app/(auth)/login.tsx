@@ -1,11 +1,11 @@
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { AuthShell } from '../../auth-shell';
 import { CloudAccountChoice } from '../../components/cloud-account-choice';
 import { useStore } from '../../store';
 import { C, F } from '../../theme';
-import { Btn, Checkbox, Field, OutlineBtn, T, useDialog } from '../../ui';
+import { Btn, Checkbox, Field, Icon, OutlineBtn, T, useDialog } from '../../ui';
 
 export default function Login() {
   const { login, accountMode, setAccountMode, resetCloudConnection } = useStore();
@@ -37,6 +37,13 @@ export default function Login() {
   return (
     <AuthShell
       title="Connexion"
+      action={Platform.OS === 'web' && (
+        <a href="/demo-liora.mp4" target="_blank" rel="noopener noreferrer" aria-label="Voir la démo vidéo de Liora, 1 minute 04, dans un nouvel onglet"
+          style={{ display: 'flex', alignItems: 'center', gap: 7, minHeight: 44, color: C.primary, textDecoration: 'underline' }}>
+          <Icon name="play-circle" size={24} />
+          <T v="small" c={C.primary}>Voir la démo</T>
+        </a>
+      )}
       tint="bordeaux"
       speak="Connexion. Bienvenue sur LIORA. Connectez-vous à votre espace personnel."
       badgeIcon="person-outline"

@@ -1,11 +1,10 @@
 import React, { useEffect, useId, useState } from 'react';
-import { Animated, Easing, Image, Pressable, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { fmtLitres, imgSource } from '../../lib';
-import { PHOTOS } from '../../photos';
 import { type Meal, useStore } from '../../store';
 import { F, TINTS } from '../../theme';
-import { Card, CardTitle, Check, CircleBtn, Divider, FormSheet, Header, Hero, Icon, OutlineBtn, Screen, T, tap, useColors, useDialog, usePhotosEnabled } from '../../ui';
+import { Card, CardTitle, Check, CircleBtn, Divider, FormSheet, Header, Hero, Icon, OutlineBtn, Screen, T, tap, useColors, useDialog } from '../../ui';
 import { useAnimatedValue } from '../../components/motion';
 
 const GLASS_ML = 250;
@@ -15,7 +14,7 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 /** Anneau d'hydratation : il se remplit en douceur quand on ajoute un verre. */
 function Ring({ ratio }: { ratio: number }) {
   const { reduceMotion } = useStore();
-  const size = 132;
+  const size = useWindowDimensions().width < 370 ? 96 : 128;
   const stroke = 13;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -51,16 +50,16 @@ function Ring({ ratio }: { ratio: number }) {
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
       </Svg>
-      <T v="h1" style={{ fontFamily: F.bold, fontSize: 30 }}>{Math.round(ratio * 100)} %</T>
+      <T v="h1" style={{ fontFamily: F.bold, fontSize: size < 100 ? 21 : 28 }}>{Math.round(ratio * 100)} %</T>
     </View>
   );
 }
 
 export default function Nutrition() {
-  const { data, update } = useStore();
+  const { data, update, settings } = useStore();
+  const stacked = useWindowDimensions().width < 370 || settings.bigText;
   const dialog = useDialog();
   const colors = useColors();
-  const photosEnabled = usePhotosEnabled();
   const [sheet, setSheet] = useState<null | 'goal' | Meal>(null);
   const meal = sheet && sheet !== 'goal' ? sheet : null;
   const { day, waterGoalMl: goal } = data;
@@ -97,19 +96,18 @@ export default function Nutrition() {
       <Hero title="Nutrition" subtitle="Une alimentation équilibrée et savoureuse" />
 
       <Card>
-        {photosEnabled && <Image source={PHOTOS.hydratation} style={{ width: '100%', height: 96, borderRadius: 16, marginBottom: 12 }} resizeMode="cover" accessible={false} />}
-        <CardTitle icon="water-outline" right={<T>Objectif : {fmtLitres(goal)}</T>}>Hydratation</CardTitle>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        <CardTitle icon="water-outline">Hydratation</CardTitle>
+        <View style={{ flexDirection: stacked ? 'column' : 'row', alignItems: 'center', gap: 14 }}>
           <Ring ratio={ratio} />
-          <View style={{ flex: 1 }}>
-            <T>
+          <View style={!stacked && { flex: 1 }}>
+            <T center={stacked}>
               <T v="h1" style={{ fontFamily: F.bold }}>{fmtLitres(day.waterMl)}</T>
               <T style={{ fontSize: 19 }}> / {fmtLitres(goal)}</T>
             </T>
-            <T style={{ marginTop: 2 }}>{remaining > 0 ? `Encore ${fmtLitres(remaining)} pour atteindre votre objectif` : 'Bravo, objectif atteint !'}</T>
-            <OutlineBtn small label="Ajouter un verre" icon="add" fill={ORANGE.soft} color={ORANGE.ink} onPress={() => setWater(day.waterMl + GLASS_ML)} style={{ marginTop: 10 }} />
+            <T center={stacked} style={{ marginTop: 2 }}>{remaining > 0 ? `Encore ${fmtLitres(remaining)} pour atteindre votre objectif` : 'Bravo, objectif atteint !'}</T>
           </View>
         </View>
+        <OutlineBtn small label="Ajouter un verre" icon="add" fill={ORANGE.soft} color={ORANGE.ink} onPress={() => setWater(day.waterMl + GLASS_ML)} style={{ marginTop: 14 }} />
       </Card>
 
       <Card style={{ marginTop: 14 }}>

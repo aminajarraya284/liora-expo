@@ -1,7 +1,8 @@
 import React from 'react';
 import { View } from 'react-native';
 import { Btn, OutlineBtn } from '../../components/controls';
-import { Icon } from '../../components/icons';
+import { Miniature } from '../../components/miniature';
+import { Appear } from '../../components/motion';
 import { T } from '../../components/text';
 import { TINTS } from '../../theme';
 import { displayHost, parseHttpsUrl } from '../../utils/validation';
@@ -18,7 +19,7 @@ export function PrivateBrowser({ url, title, onClose }: { url: string; title: st
   };
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, backgroundColor: TINTS.navy.wash[0] }}>
-      <Icon name="lock-closed" size={48} color={TINTS.navy.ink} />
+      <Appear><Miniature name="langue" size={112} /></Appear>
       <T v="h2" center style={{ marginTop: 12 }}>{title}</T>
       <T center style={{ marginTop: 6 }}>{displayHost(host)}</T>
       <T center style={{ marginTop: 14, marginBottom: 22 }}>

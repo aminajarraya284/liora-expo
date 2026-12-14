@@ -7,7 +7,7 @@ import { AMBIENCES, GUIDED, type Session, type SessionKey, sessionSeconds, SESSI
 import { useAmbience } from '../../features/relax/useAmbience';
 import { mmss } from '../../lib';
 import { useStore } from '../../store';
-import { Btn, Header, NATIVE_DRIVER, OutlineBtn, Screen, T, Toggle, useBack, usePalette } from '../../ui';
+import { Btn, Header, Miniature, NATIVE_DRIVER, OutlineBtn, Screen, T, Toggle, useBack, usePalette } from '../../ui';
 import { useAnimatedValue } from '../../components/motion';
 
 const SMALL = 0.62;
@@ -98,8 +98,10 @@ export default function Seance() {
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         <View style={{ width: 200, height: 200, alignItems: 'center', justifyContent: 'center' }}>
           <Animated.View style={{ position: 'absolute', width: 200, height: 200, borderRadius: 100, transform: [{ scale }] }}>
-            <LinearGradient colors={['#D9C6EC', '#A487C2']} style={{ flex: 1, borderRadius: 100, opacity: 0.9 }} />
+            <LinearGradient colors={['#FFFCFC', '#EAD9FA', '#BB96D2']} start={{ x: 0.25, y: 0 }} end={{ x: 0.7, y: 1 }}
+              style={{ flex: 1, borderRadius: 100, borderWidth: 2, borderColor: '#FFFFFF', boxShadow: '0 6px 16px rgba(70,34,116,0.22)' }} />
           </Animated.View>
+          <Miniature name="relaxation" size={58} still={running} />
           <T v="h1" c="#3F2A5C" style={{ fontSize: 34 }} accessibilityLabel={`Temps restant : ${mmss(Math.max(0, total - elapsed))}`}>{mmss(Math.max(0, total - elapsed))}</T>
         </View>
         <T v="small" c={palette.ink} style={{ marginTop: 16, letterSpacing: 1, minHeight: 22 }}>

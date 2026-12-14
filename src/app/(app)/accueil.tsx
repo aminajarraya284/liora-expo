@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import React, { useEffect } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { moodOfToday, withMood } from '../../features/mood/log';
 import { MoodFace } from '../../features/mood/MoodFace';
 import { MOOD_KEYS, type MoodKey, MOODS } from '../../features/mood/moods';
@@ -13,10 +13,11 @@ import { addDays, frShort } from '../../utils/dates';
 import { HOME_GROUPS, SECTIONS, type SectionKey } from '../../sections';
 import { useStore } from '../../store';
 import { TINTS } from '../../theme';
-import { Card, CircleBtn, Divider, Icon, IconTile, Logo, MenuBtn, Notebook, Appear, VoiceFab, PressableScale, Row, Screen, SectionIcon, SectionTitle, SosBtn, T, tap, useColors, usePhotosEnabled } from '../../ui';
+import { Card, CircleBtn, Divider, Icon, IconTile, Logo, MenuBtn, Miniature, Notebook, Appear, VoiceFab, PressableScale, Row, Screen, SectionIcon, SectionTitle, SosBtn, T, tap, useColors, usePhotosEnabled } from '../../ui';
 
 /** Humeur du jour : un geste pour la noter, ou un rappel de ce qui a été noté. */
 function MoodCard({ today, onPick, onOpen }: { today?: MoodKey; onPick: (mood: MoodKey) => void; onOpen: () => void }) {
+  const compact = useWindowDimensions().width < 365;
   if (today) {
     return (
       <Card pad={10} style={{ marginBottom: 12, paddingVertical: 4 }}>
@@ -37,7 +38,7 @@ function MoodCard({ today, onPick, onOpen }: { today?: MoodKey; onPick: (mood: M
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         {MOOD_KEYS.map((mood, index) => (
           <PressableScale key={mood} onPress={() => onPick(mood)} accessibilityRole="button" accessibilityLabel={MOODS[mood].label} scaleTo={0.88} hitSlop={4}>
-            <MoodFace mood={mood} size={46} />
+            <MoodFace mood={mood} size={compact ? 38 : 46} />
           </PressableScale>
         ))}
       </View>
@@ -96,6 +97,7 @@ export default function Accueil() {
   const { data, update, settings } = useStore();
   const router = useRouter();
   const colors = useColors();
+  const compact = useWindowDimensions().width < 365;
   const photosEnabled = usePhotosEnabled();
   const today = todayISO();
   const [selected, select] = React.useState<string>();
@@ -141,7 +143,7 @@ export default function Accueil() {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <MenuBtn />
-          <Logo size={24} />
+          <Logo size={compact ? 19 : 24} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <SosBtn />
@@ -149,7 +151,10 @@ export default function Accueil() {
         </View>
       </View>
 
-      <T v="h1" center style={{ marginVertical: 10 }} accessibilityRole="header">{hello}</T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginVertical: 8 }}>
+        {photosEnabled && <Miniature name="soleil" size={50} />}
+        <T v="h1" style={{ flexShrink: 1 }} accessibilityRole="header">{hello}</T>
+      </View>
       {photosEnabled ? <Notebook>{calendar}</Notebook> : (
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>{calendar}</View>
       )}

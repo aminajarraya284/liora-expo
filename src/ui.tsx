@@ -5,6 +5,7 @@ export * from './components/form-sheet';
 export * from './components/icons';
 export * from './components/layout';
 export * from './components/motion';
+export * from './components/miniature';
 export * from './components/photo-banner';
 export * from './components/text';
 export * from './components/tint';

@@ -3,6 +3,7 @@ import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
+import { Miniature } from '../../components/miniature';
 import { Icon } from '../../components/icons';
 import { T } from '../../components/text';
 import { useDialog } from '../../components/dialog';
@@ -69,7 +70,7 @@ export function PrivateBrowser({ url, title, onClose }: { url: string; title: st
           <Icon name="close" size={26} color="#fff" />
         </Pressable>
         <View style={st.address} accessible accessibilityLabel={`Site affiché : ${displayHost(host)}. Connexion sécurisée.`}>
-          <Icon name="lock-closed" size={16} color={NAVY.ink} />
+          <Miniature name="serrure" size={30} still={!loading} />
           <T v="bodyBold" c={NAVY.ink} numberOfLines={1} style={{ flex: 1 }}>{displayHost(host) || title}</T>
         </View>
         <Pressable onPress={() => web.current?.reload()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Recharger la page" style={st.barButton}>

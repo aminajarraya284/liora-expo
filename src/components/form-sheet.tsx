@@ -2,6 +2,8 @@ import * as ImagePicker from 'expo-image-picker';
 import React, { useState } from 'react';
 import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useStore } from '../state/store';
+import { Appear } from './motion';
 import { C } from '../theme';
 import { persistFile } from '../utils/files';
 import { imgSource } from '../utils/images';
@@ -45,8 +47,9 @@ const KEYBOARD = { phone: 'phone-pad', number: 'number-pad', email: 'email-addre
 
 /** Formulaire présenté dans une feuille qui monte du bas de l'écran. */
 export function FormSheet({ visible, onClose, ...form }: FormSheetProps) {
+  const { reduceMotion } = useStore();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={st.overlay}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Fermer" />
         {/* Le contenu n'existe que lorsque la feuille est ouverte : chaque ouverture repart des valeurs initiales. */}
@@ -176,7 +179,7 @@ function FormBody({ title, fields, initial, onClose, onSubmit, onDelete, submitL
   };
 
   return (
-    <View style={[st.sheet, { paddingBottom: insets.bottom + 16 }]}>
+    <Appear tilt={-24} style={[st.sheet, { paddingBottom: insets.bottom + 16 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
         <T v="h2" style={{ flex: 1 }} accessibilityRole="header">{title}</T>
         <CircleBtn icon="close" onPress={onClose} label="Fermer" />
@@ -187,13 +190,13 @@ function FormBody({ title, fields, initial, onClose, onSubmit, onDelete, submitL
         <Btn label={submitLabel} icon="checkmark" tint="bordeaux" onPress={submit} loading={busy} style={{ marginTop: 4 }} />
         {!!onDelete && <OutlineBtn label={deleteLabel} icon="trash-outline" color={C.danger} onPress={onDelete} style={{ marginTop: 10 }} />}
       </ScrollView>
-    </View>
+    </Appear>
   );
 }
 
 const st = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(60,20,35,0.35)' },
-  sheet: { backgroundColor: C.ivory, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, maxHeight: '88%', width: '100%', maxWidth: 520, alignSelf: 'center' },
+  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(10,29,57,0.42)' },
+  sheet: { backgroundColor: C.ivory, borderTopWidth: 4, borderTopColor: C.gold, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, maxHeight: '88%', width: '100%', maxWidth: 520, alignSelf: 'center' },
   label: { marginBottom: 6, marginLeft: 4 },
   boolRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14, paddingHorizontal: 4 },
   chip: { paddingHorizontal: 16, minHeight: 48, justifyContent: 'center', borderRadius: 23, borderWidth: 1.5, borderColor: C.fieldBorder, backgroundColor: '#fff' },

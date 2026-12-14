@@ -8,7 +8,7 @@ import { MoodFace } from '../../features/mood/MoodFace';
 import { type MoodKey, MOODS } from '../../features/mood/moods';
 import { removeFile, uid } from '../../lib';
 import { useStore } from '../../store';
-import { Btn, Card, Header, Icon, OutlineBtn, Pop, Screen, T, useBack, usePalette } from '../../ui';
+import { Btn, Card, Header, Icon, Miniature, OutlineBtn, Pop, Screen, T, useBack, usePalette } from '../../ui';
 
 /** Largeur de la photo envoyée : suffisante pour lire une expression, et légère à transmettre. */
 const PHOTO_WIDTH = 640;
@@ -33,7 +33,8 @@ function Message({ icon, title, text, children }: { icon: string; title: string;
   const palette = usePalette();
   return (
     <Card style={{ alignItems: 'center', paddingVertical: 24, marginTop: 8 }}>
-      <Icon name={icon} size={52} color={palette.ink} />
+      <Miniature name="humeur" size={88} />
+      <Icon name={icon} size={24} color={palette.ink} />
       <T v="h2" center style={{ marginTop: 10 }}>{title}</T>
       <T center style={{ marginTop: 8, marginBottom: 18 }}>{text}</T>
       <View style={{ alignSelf: 'stretch', gap: 10 }}>{children}</View>
@@ -149,7 +150,7 @@ export default function HumeurScan() {
 
   return (
     <Screen section="humeur" speak="Scanner mon visage pour proposer une humeur.">
-      <Header title="Scan du visage" fallback="/humeur" />
+      <Header title="Scan du visage" fallback="/humeur" right={<Miniature name="humeur" size={38} still />} />
       {body()}
     </Screen>
   );

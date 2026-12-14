@@ -3,6 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HOME_GROUPS, SECTIONS, type SectionKey } from '../sections';
+import { useStore } from '../state/store';
 import { C, F, shadow, TINTS } from '../theme';
 import { Icon, SectionIcon } from './icons';
 import { Appear, NATIVE_DRIVER, tap, useAnimatedValue } from './motion';
@@ -53,20 +54,21 @@ export function SideMenuProvider({ children }: { children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const panelWidth = Math.min(320, width * 0.84);
+  const { reduceMotion } = useStore();
   const [visible, setVisible] = useState(false);
   const progress = useAnimatedValue(0);
 
   useEffect(() => {
     if (!visible) return;
-    Animated.timing(progress, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE_DRIVER }).start();
-  }, [visible, progress]);
+    Animated.timing(progress, { toValue: 1, duration: reduceMotion ? 0 : 240, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE_DRIVER }).start();
+  }, [visible, progress, reduceMotion]);
 
   const close = useCallback((after?: () => void) => {
-    Animated.timing(progress, { toValue: 0, duration: 180, easing: Easing.in(Easing.cubic), useNativeDriver: NATIVE_DRIVER }).start(() => {
+    Animated.timing(progress, { toValue: 0, duration: reduceMotion ? 0 : 180, easing: Easing.in(Easing.cubic), useNativeDriver: NATIVE_DRIVER }).start(() => {
       setVisible(false);
       after?.();
     });
-  }, [progress]);
+  }, [progress, reduceMotion]);
 
   const open = useCallback(() => {
     tap();
@@ -91,14 +93,18 @@ export function SideMenuProvider({ children }: { children: React.ReactNode }) {
       {children}
       <Modal visible={visible} transparent animationType="none" onRequestClose={() => close()} statusBarTranslucent>
         <View style={{ flex: 1 }}>
-          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(60,25,30,0.45)', opacity: progress }]}>
+          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10,29,57,0.42)', opacity: progress }]}>
             <Pressable style={{ flex: 1 }} onPress={() => close()} accessibilityRole="button" accessibilityLabel="Fermer le menu" />
           </Animated.View>
           <Animated.View
             style={[
               st.panel,
               shadow(0.3),
-              { width: panelWidth, paddingTop: insets.top + 10, paddingBottom: insets.bottom + 10, transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [-panelWidth, 0] }) }] },
+              { width: panelWidth, paddingTop: insets.top + 10, paddingBottom: insets.bottom + 10, transform: [
+                { perspective: 850 },
+                { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [-panelWidth, 0] }) },
+                { rotateY: progress.interpolate({ inputRange: [0, 1], outputRange: ['-35deg', '0deg'] }) },
+              ] },
             ]}
             accessibilityViewIsModal>
             <View style={st.head}>

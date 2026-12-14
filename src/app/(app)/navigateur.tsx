@@ -5,7 +5,7 @@ import { resolveLink } from '../../features/links/resolve';
 import { NEWS_SOURCES } from '../../features/news/parse';
 import { findNews } from '../../features/news/store';
 import { useStore } from '../../store';
-import { Btn, Card, Header, Icon, Screen, T, useBack } from '../../ui';
+import { Btn, Card, Header, Miniature, Screen, T, useBack } from '../../ui';
 
 export default function Navigateur() {
   const { lien, actu } = useLocalSearchParams<{ lien?: string; actu?: string }>();
@@ -20,7 +20,7 @@ export default function Navigateur() {
       <Screen section="demarches">
         <Header title="Navigateur" fallback="/demarches" />
         <Card style={{ alignItems: 'center', paddingVertical: 24 }}>
-          <Icon name="alert-circle-outline" size={48} color="#2A4280" />
+          <Miniature name="langue" size={82} />
           <T v="h3" center style={{ marginTop: 10 }}>Ce lien n’est pas reconnu</T>
           <T center style={{ marginTop: 6, marginBottom: 16 }}>{actu ? 'Ouvrez un article depuis la page « Actualités ».' : 'Ouvrez un site depuis la page « Démarches ».'}</T>
           <Btn label="Retour" icon="chevron-back" onPress={goBack} style={{ alignSelf: 'stretch' }} />

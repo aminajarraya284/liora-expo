@@ -8,7 +8,7 @@ import { assistantConfigured } from '../../../features/assistant/relay';
 import { passwordError } from '../../../lib';
 import { type Settings, useStore } from '../../../store';
 import { C } from '../../../theme';
-import { Btn, Card, Divider, FormSheet, Header, Icon, Logo, OutlineBtn, BookTitle, Row, Screen, T, Toggle, useDialog, usePalette, usePhotosEnabled } from '../../../ui';
+import { Btn, Card, Divider, FormSheet, Header, Icon, Logo, OutlineBtn, BookTitle, type ModelName, Row, Screen, T, Toggle, useDialog, usePalette, usePhotosEnabled } from '../../../ui';
 
 const TITLES: Record<string, string> = {
   notifications: 'Notifications',
@@ -167,9 +167,12 @@ function APropos() {
   );
 }
 
-const BANNERS: Record<string, { subtitle: string } | undefined> = {
-  notifications: { subtitle: 'Rappels, alertes et messages' },
-  confidentialite: { subtitle: 'Données personnelles et sécurité' },
+const BANNERS: Record<string, { model: ModelName; subtitle: string } | undefined> = {
+  notifications: { model: 'notifications', subtitle: 'Rappels, alertes et messages' },
+  confidentialite: { model: 'serrure', subtitle: 'Données personnelles et sécurité' },
+  langue: { model: 'langue', subtitle: 'Langue de l’application' },
+  assistant: { model: 'assistant', subtitle: 'Préférences de conversation' },
+  'a-propos': { model: 'accueil', subtitle: 'Découvrir Liora' },
 };
 
 const PAGES: Record<string, () => React.JSX.Element> = { notifications: Notifications, confidentialite: Confidentialite, langue: Langue, assistant: Assistant };
@@ -183,7 +186,7 @@ export default function Reglage() {
   return (
     <Screen section="parametres" speak={title}>
       <Header title={title} fallback="/parametres" />
-      {!!banner && photosEnabled && <BookTitle title={title} subtitle={banner.subtitle} />}
+      {!!banner && photosEnabled && <BookTitle title={title} model={banner.model} subtitle={banner.subtitle} />}
       <View style={{ marginTop: 8 }}>
         <Page />
       </View>
