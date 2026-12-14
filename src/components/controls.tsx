@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator, Animated, Image, Platform, Pressable, type StyleProp, StyleSheet, Text, TextInput, type TextInputProps, View, type ViewStyle,
@@ -28,11 +29,11 @@ export function Btn({
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled, busy: !!loading }}
       style={[{ opacity: disabled ? 0.5 : 1 }, style]}>
-      <View style={[st.btn, small && st.btnSmall, { backgroundColor: palette.btn[1] }, shadow(0.18)]}>
+      <LinearGradient colors={palette.btn} style={[st.btn, small && st.btnSmall, { backgroundColor: palette.btn[1] }, shadow(0.18)]}>
         {loading ? <ActivityIndicator color={palette.onBtn} /> : !!icon && <Icon name={icon} size={small ? 20 : 26} color={palette.onBtn} />}
         <T v={small ? 'bodyBold' : 'btn'} c={palette.onBtn} style={chevron ? { flex: 1 } : undefined} numberOfLines={1}>{label}</T>
         {chevron && <Icon name="chevron-forward" size={22} color={palette.onBtn} />}
-      </View>
+      </LinearGradient>
     </PressableScale>
   );
 }
@@ -227,7 +228,7 @@ export function Empty({ icon, text }: { icon: string; text: string }) {
 }
 
 const st = StyleSheet.create({
-  btn: { minHeight: 60, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 22 },
+  btn: { borderBottomWidth: 3, borderBottomColor: 'rgba(0,0,0,0.22)', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.36)', minHeight: 60, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 22 },
   btnSmall: { minHeight: 50, borderRadius: 14, paddingHorizontal: 14 },
   outline: { minHeight: 56, borderRadius: 18, borderWidth: 1.5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 18 },
   outlineSmall: { minHeight: 50, borderRadius: 14, paddingHorizontal: 10 },

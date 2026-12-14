@@ -3,10 +3,9 @@ import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { HEALTH_FIELDS, PERSONAL_FIELDS, PROFILE_FIELDS } from '../../forms';
 import { openLink, telUrl } from '../../lib';
-import { PHOTOS } from '../../photos';
 import { useStore } from '../../store';
 import { F } from '../../theme';
-import { Avatar, Btn, Card, CircleBtn, Divider, FormSheet, Icon, Logo, MenuBtn, PhotoBanner, Row, Screen, SectionTitle, SosBtn, T, useColors, useDialog, usePalette, usePhotosEnabled } from '../../ui';
+import { Avatar, Btn, Card, CircleBtn, Divider, FormSheet, Icon, Logo, MenuBtn, BookTitle, Row, Screen, SectionTitle, SosBtn, T, useColors, useDialog, usePalette, usePhotosEnabled } from '../../ui';
 
 function ContactLine({ icon, label, value, onPress, big }: { icon: string; label: string; value: string; onPress: () => void; big?: boolean }) {
   const colors = useColors();
@@ -57,7 +56,7 @@ export default function Profil() {
         </View>
       </View>
       {photosEnabled ? (
-        <PhotoBanner photo={PHOTOS.profil} title="Profil" height={130} />
+        <BookTitle title="Profil" />
       ) : (
         <T v="h1" center style={{ marginTop: 6, fontSize: 32 }} accessibilityRole="header">Profil</T>
       )}

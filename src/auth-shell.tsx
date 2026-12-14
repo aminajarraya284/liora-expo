@@ -1,15 +1,13 @@
 import React from 'react';
-import { type ImageSourcePropType, KeyboardAvoidingView, Platform, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import { type Tint, TINTS } from './theme';
-import { Card, CircleBtn, Icon, Logo, PhotoBanner, Screen, T, useBack, usePhotosEnabled } from './ui';
+import { Card, CircleBtn, Icon, Logo, BookTitle, Screen, T, useBack, usePhotosEnabled } from './ui';
 
 /** Gabarit commun aux écrans Connexion, Créer un compte et Mot de passe oublié. */
 export function AuthShell({
-  title, photo, tint, back, speak, badgeIcon, cardTitle, cardText, children, below,
+  title, tint, back, speak, badgeIcon, cardTitle, cardText, children, below,
 }: {
   title: string;
-  /** Photo du bandeau, en haut de l'écran. */
-  photo: ImageSourcePropType;
   /** Couleur de l'écran : rose pour la connexion, or pour l'inscription, violet pour le mot de passe oublié. */
   tint: Tint;
   back?: boolean;
@@ -32,7 +30,7 @@ export function AuthShell({
           <View style={{ width: 44 }} />
         </View>
         {photosEnabled ? (
-          <PhotoBanner photo={photo} title={title} height={150} />
+          <BookTitle title={title} />
         ) : (
           <T v="h1" style={{ fontSize: 32, marginLeft: 6, marginVertical: 18 }} accessibilityRole="header">{title}</T>
         )}

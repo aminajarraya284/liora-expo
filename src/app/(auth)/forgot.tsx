@@ -5,7 +5,6 @@ import { AuthShell } from '../../auth-shell';
 import { CloudAccountChoice } from '../../components/cloud-account-choice';
 import { ResendCodeButton } from '../../components/resend-code-button';
 import { isEmail, isOtpCode, passwordError, PASSWORD_RULE } from '../../lib';
-import { PHOTOS } from '../../photos';
 import { requestPasswordReset } from '../../services/password-reset';
 import { useStore } from '../../store';
 import { C, TINTS } from '../../theme';
@@ -59,7 +58,6 @@ export default function Forgot() {
   return (
     <AuthShell
       title="Mot de passe oublié"
-      photo={PHOTOS.motDePasseOublie}
       tint="purple"
       back
       speak={cloud ? 'Mot de passe oublié. Recevez un code par e-mail pour réinitialiser le mot de passe de votre compte en ligne.' : 'Mot de passe oublié. Les comptes locaux ne disposent pas de réinitialisation par e-mail.'}

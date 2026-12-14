@@ -23,7 +23,7 @@ export function tap(): void {
  * `index` décale l'apparition pour que les blocs arrivent l'un après l'autre.
  * Sans animation si « Animations réduites » est activé.
  */
-export function Appear({ index = 0, dx = 0, style, children }: { index?: number; dx?: number; style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
+export function Appear({ index = 0, dx = 0, tilt = -16, style, children }: { index?: number; tilt?: number; dx?: number; style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
   const { reduceMotion } = useStore();
   const progress = useAnimatedValue(reduceMotion ? 1 : 0);
   useEffect(() => {
@@ -34,7 +34,7 @@ export function Appear({ index = 0, dx = 0, style, children }: { index?: number;
     const animation = Animated.timing(progress, {
       toValue: 1,
       duration: 380,
-      delay: Math.min(index, 8) * 60,
+      delay: Math.min(index, 5) * 40,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: NATIVE_DRIVER,
     });
@@ -42,7 +42,11 @@ export function Appear({ index = 0, dx = 0, style, children }: { index?: number;
     return () => animation.stop();
   }, [progress, reduceMotion, index]);
   return (
-    <Animated.View style={[style, { opacity: progress, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [dx ? 0 : 16, 0] }) }, { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [dx, 0] }) }] }]}>
+    <Animated.View style={[style, !reduceMotion && { opacity: progress, transform: [
+      { perspective: 900 },
+      { rotateX: progress.interpolate({ inputRange: [0, 1], outputRange: [`${tilt}deg`, '0deg'] }) },
+      { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.965, 1] }) },
+      { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [dx ? 0 : 16, 0] }) }, { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [dx, 0] }) }] }]}>
       {children}
     </Animated.View>
   );
@@ -79,7 +83,12 @@ export function PressableScale({
         animateTo(1);
         onPressOut?.(e);
       }}>
-      <Animated.View style={[contentStyle, { transform: [{ scale }] }]}>{children}</Animated.View>
+      <Animated.View style={[contentStyle, !reduceMotion && { transform: [
+        { perspective: 760 },
+        { translateY: scale.interpolate({ inputRange: [0.9, 1], outputRange: [4, 0] }) },
+        { rotateX: scale.interpolate({ inputRange: [0.9, 1], outputRange: ['7deg', '0deg'] }) },
+        { scale },
+      ] }]}>{children}</Animated.View>
     </Pressable>
   );
 }
@@ -95,7 +104,11 @@ export function Pop({ trigger, children, style }: { trigger: unknown; children: 
     animation.start();
     return () => animation.stop();
   }, [trigger, scale, reduceMotion]);
-  return <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>;
+  return <Animated.View style={[style, !reduceMotion && { transform: [
+    { perspective: 500 },
+    { rotateY: scale.interpolate({ inputRange: [0.8, 1], outputRange: ['-38deg', '0deg'] }) },
+    { scale },
+  ] }]}>{children}</Animated.View>;
 }
 
 /** Lance une boucle d'animation tant que le composant est affiché, sauf si les animations sont réduites. */
@@ -126,7 +139,10 @@ export function Float({ children, delay = 0, amplitude = 4, style }: { children:
       ]),
     [y, delay, amplitude],
   );
-  return <Animated.View style={[style, { transform: [{ translateY: y }] }]}>{children}</Animated.View>;
+  return <Animated.View style={[style, { transform: [
+    { perspective: 500 }, { translateY: y },
+    { rotateY: y.interpolate({ inputRange: [-4, 4], outputRange: ['-10deg', '10deg'] }) },
+  ] }]}>{children}</Animated.View>;
 }
 
 /** Bat doucement, comme un cœur : attire l'œil vers un bouton important. */

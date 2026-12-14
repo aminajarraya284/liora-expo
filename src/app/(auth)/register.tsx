@@ -4,7 +4,6 @@ import { AuthShell } from '../../auth-shell';
 import { CloudAccountChoice } from '../../components/cloud-account-choice';
 import { ResendCodeButton } from '../../components/resend-code-button';
 import { isOtpCode, PASSWORD_RULE } from '../../lib';
-import { PHOTOS } from '../../photos';
 import { resendSignupCode } from '../../services/email-codes';
 import { useStore } from '../../store';
 import { C } from '../../theme';
@@ -52,7 +51,6 @@ export default function Register() {
   return (
     <AuthShell
       title="Créer un compte"
-      photo={PHOTOS.inscription}
       tint="gold"
       back
       speak="Créer un compte. Rejoignez LIORA en quelques étapes."

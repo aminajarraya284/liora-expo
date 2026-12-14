@@ -1,15 +1,14 @@
 import { useLocalSearchParams } from 'expo-router';
 import * as Speech from 'expo-speech';
 import React, { useState } from 'react';
-import { type ImageSourcePropType, View } from 'react-native';
+import { View } from 'react-native';
 import { APP_VERSION } from '../../../config';
 import { CloudSyncCard } from '../../../components/cloud-sync-card';
 import { assistantConfigured } from '../../../features/assistant/relay';
 import { passwordError } from '../../../lib';
-import { PHOTOS } from '../../../photos';
 import { type Settings, useStore } from '../../../store';
 import { C } from '../../../theme';
-import { Btn, Card, Divider, FormSheet, Header, Icon, Logo, OutlineBtn, PhotoBanner, Row, Screen, T, Toggle, useDialog, usePalette, usePhotosEnabled } from '../../../ui';
+import { Btn, Card, Divider, FormSheet, Header, Icon, Logo, OutlineBtn, BookTitle, Row, Screen, T, Toggle, useDialog, usePalette, usePhotosEnabled } from '../../../ui';
 
 const TITLES: Record<string, string> = {
   notifications: 'Notifications',
@@ -168,9 +167,9 @@ function APropos() {
   );
 }
 
-const BANNERS: Record<string, { photo: ImageSourcePropType; subtitle: string } | undefined> = {
-  notifications: { photo: PHOTOS.notifications, subtitle: 'Rappels, alertes et messages' },
-  confidentialite: { photo: PHOTOS.confidentialite, subtitle: 'Données personnelles et sécurité' },
+const BANNERS: Record<string, { subtitle: string } | undefined> = {
+  notifications: { subtitle: 'Rappels, alertes et messages' },
+  confidentialite: { subtitle: 'Données personnelles et sécurité' },
 };
 
 const PAGES: Record<string, () => React.JSX.Element> = { notifications: Notifications, confidentialite: Confidentialite, langue: Langue, assistant: Assistant };
@@ -184,7 +183,7 @@ export default function Reglage() {
   return (
     <Screen section="parametres" speak={title}>
       <Header title={title} fallback="/parametres" />
-      {!!banner && photosEnabled && <PhotoBanner photo={banner.photo} title={title} subtitle={banner.subtitle} height={150} />}
+      {!!banner && photosEnabled && <BookTitle title={title} subtitle={banner.subtitle} />}
       <View style={{ marginTop: 8 }}>
         <Page />
       </View>

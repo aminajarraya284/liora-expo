@@ -3,7 +3,6 @@ import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { AuthShell } from '../../auth-shell';
 import { CloudAccountChoice } from '../../components/cloud-account-choice';
-import { PHOTOS } from '../../photos';
 import { useStore } from '../../store';
 import { C, F } from '../../theme';
 import { Btn, Checkbox, Field, OutlineBtn, T, useDialog } from '../../ui';
@@ -38,7 +37,6 @@ export default function Login() {
   return (
     <AuthShell
       title="Connexion"
-      photo={PHOTOS.connexion}
       tint="bordeaux"
       speak="Connexion. Bienvenue sur LIORA. Connectez-vous à votre espace personnel."
       badgeIcon="person-outline"

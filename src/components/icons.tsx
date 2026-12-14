@@ -17,6 +17,8 @@ export function Icon({ name, size = 24, color = C.primary }: { name: string; siz
 /** Pastille claire contenant une icône dans la couleur de la page. */
 export function IconTile({ icon, tint, size = 48, radius }: { icon: string; tint?: Tint; size?: number; radius?: number }) {
   const palette = usePalette(tint);
+  const section = (Object.keys(TAB_ICONS) as SectionKey[]).find((key) => SECTIONS[key].icon === icon);
+  if (section) return <SectionIcon section={section} size={size} />;
   return (
     <View style={{ width: size, height: size, borderRadius: radius ?? size * 0.3, backgroundColor: palette.soft, alignItems: 'center', justifyContent: 'center' }}>
       <Icon name={icon} size={size * 0.5} color={palette.ink} />

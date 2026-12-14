@@ -9,11 +9,11 @@ import { loadNews, useNews } from '../../features/news/store';
 import { Equalizer } from '../../features/radio/Equalizer';
 import { useRadio } from '../../features/radio/RadioProvider';
 import { frLong, frTime, nowHHMM, todayISO, uid } from '../../lib';
-import { PHOTOS } from '../../photos';
+import { addDays, frShort } from '../../utils/dates';
 import { HOME_GROUPS, SECTIONS, type SectionKey } from '../../sections';
 import { useStore } from '../../store';
 import { TINTS } from '../../theme';
-import { Card, CircleBtn, Divider, Icon, IconTile, Logo, MenuBtn, PhotoBanner, PressableScale, Row, Screen, SectionIcon, SectionTitle, SosBtn, T, tap, useColors, usePhotosEnabled } from '../../ui';
+import { Card, CircleBtn, Divider, Icon, IconTile, Logo, MenuBtn, Notebook, Appear, VoiceFab, PressableScale, Row, Screen, SectionIcon, SectionTitle, SosBtn, T, tap, useColors, usePhotosEnabled } from '../../ui';
 
 /** Humeur du jour : un geste pour la noter, ou un rappel de ce qui a été noté. */
 function MoodCard({ today, onPick, onOpen }: { today?: MoodKey; onPick: (mood: MoodKey) => void; onOpen: () => void }) {
@@ -98,6 +98,9 @@ export default function Accueil() {
   const colors = useColors();
   const photosEnabled = usePhotosEnabled();
   const today = todayISO();
+  const [selected, select] = React.useState<string>();
+  const day = selected ?? today;
+  const isToday = day === today;
   const now = nowHHMM();
   const open = (href: string) => router.push(href as never);
 
@@ -106,7 +109,7 @@ export default function Accueil() {
     .filter((dose) => !data.day.taken[dose.key])
     .sort((a, b) => a.time.localeCompare(b.time));
   const nextDose = pending.find((dose) => dose.time >= now) ?? pending[0];
-  const nextVisit = [...data.appointments].filter((a) => a.date >= today).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
+  const nextVisit = [...data.appointments].filter((a) => isToday ? a.date >= today : a.date === day).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
 
   // Titre du jour : chargé en arrière-plan, affiché seulement s'il est disponible.
   const headline = useNews().items[0];
@@ -122,8 +125,19 @@ export default function Accueil() {
     open('/humeur');
   };
 
+  const calendar = (
+    <>
+      <CircleBtn icon="chevron-back" label="Jour précédent" onPress={() => select(addDays(day, -1))} />
+      <Appear key={day} tilt={-65} style={{ flex: 1 }}>
+        <T v="small" center c={colors.title} style={{ letterSpacing: 1.5 }}>{frLong(day).split(' ')[0].toUpperCase()}</T>
+        <T v="h3" center accessibilityLiveRegion="polite" accessibilityLabel={frLong(day)}>{frShort(day)}</T>
+      </Appear>
+      <CircleBtn icon="chevron-forward" label="Jour suivant" onPress={() => select(addDays(day, 1))} />
+    </>
+  );
+
   return (
-    <Screen section="accueil" tab="main" speak={`${hello}. Nous sommes le ${frLong(today)}`}>
+    <Screen voice={false} section="accueil" tab="main" speak={`${hello}. Nous sommes le ${frLong(today)}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <MenuBtn />
@@ -135,41 +149,43 @@ export default function Accueil() {
         </View>
       </View>
 
-      {photosEnabled ? (
-        <PhotoBanner photo={PHOTOS.accueil} title={hello} subtitle={frLong(today)} height={160} />
-      ) : (
-        <View style={{ marginTop: 10, marginBottom: 14 }}>
-          <T v="h1" style={{ fontSize: 32 }} accessibilityRole="header">{hello}</T>
-          <T style={{ fontSize: 17 }}>{frLong(today)}</T>
-        </View>
+      <T v="h1" center style={{ marginVertical: 10 }} accessibilityRole="header">{hello}</T>
+      {photosEnabled ? <Notebook>{calendar}</Notebook> : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>{calendar}</View>
+      )}
+      {!isToday && (
+        <Pressable accessibilityRole="button" onPress={() => select(undefined)} style={{ paddingVertical: 12 }}>
+          <T v="bodyBold" center>Revenir à aujourd’hui</T>
+        </Pressable>
       )}
 
-      <MoodCard today={moodOfToday(data)?.mood} onPick={pickMood} onOpen={() => open('/humeur')} />
-      <RadioCard onOpen={() => open('/radio')} />
-
       <Card pad={10} style={{ paddingVertical: 4 }}>
-        <Row
-          icon={SECTIONS.traitements.icon}
-          tint="green"
-          title={nextDose ? `${nextDose.name} à ${frTime(nextDose.time)}` : 'Traitements du jour'}
-          subtitle={nextDose ? nextDose.dose || 'Prochaine prise' : data.treatments.length ? 'Toutes les prises sont faites' : 'Aucun traitement enregistré'}
-          onPress={() => open('/traitements')}
-        />
-        <Divider />
+        {isToday && <>
+          <Row
+            icon={SECTIONS.traitements.icon}
+            tint="green"
+            title={nextDose ? `${nextDose.name} à ${frTime(nextDose.time)}` : 'Traitements du jour'}
+            subtitle={nextDose ? nextDose.dose || 'Prochaine prise' : data.treatments.length ? 'Toutes les prises sont faites' : 'Aucun traitement enregistré'}
+            onPress={() => open('/traitements')}
+          />
+          <Divider />
+        </>}
         <Row
           icon={SECTIONS.agenda.icon}
           tint="sky"
           title={nextVisit ? nextVisit.title : 'Agenda'}
-          subtitle={nextVisit ? `${nextVisit.date === today ? 'Aujourd’hui' : frLong(nextVisit.date)} à ${frTime(nextVisit.time)}` : 'Aucun rendez-vous à venir'}
+          subtitle={nextVisit ? `${nextVisit.date === today ? 'Aujourd’hui' : frLong(nextVisit.date)} à ${frTime(nextVisit.time)}` : isToday ? 'Aucun rendez-vous à venir' : 'Aucun rendez-vous ce jour'}
           onPress={() => open('/agenda')}
         />
-        {!!headline && (
-          <>
-            <Divider />
-            <Row icon={SECTIONS.actualites.icon} tint="petrol" title="À la une" subtitle={`${headline.title} (${NEWS_SOURCES[headline.source].label})`} onPress={() => open('/actualites')} />
-          </>
-        )}
       </Card>
+      <VoiceFab />
+      <MoodCard today={moodOfToday(data)?.mood} onPick={pickMood} onOpen={() => open('/humeur')} />
+      <RadioCard onOpen={() => open('/radio')} />
+      {!!headline && (
+        <Card pad={10}>
+          <Row icon={SECTIONS.actualites.icon} tint="petrol" title="À la une" subtitle={`${headline.title} (${NEWS_SOURCES[headline.source].label})`} onPress={() => open('/actualites')} />
+        </Card>
+      )}
 
       {HOME_GROUPS.map((group) => (
         <View key={group.title}>

@@ -2,16 +2,15 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Speech from 'expo-speech';
 import React, { useCallback, useMemo } from 'react';
-import { Image, type ImageSourcePropType, Pressable, ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Image, Pressable, ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SECTIONS, type SectionKey, type TabGroup, TABS } from '../sections';
-import { sectionPhoto } from '../photos';
 import { useStore } from '../state/store';
 import { TAB_ICONS } from '../tab-icons';
 import { C, F, shadow, type Tint, TINTS } from '../theme';
 import { Icon, IconTile, SectionIcon } from './icons';
 import { Appear, Pop, tap } from './motion';
-import { PhotoBanner, usePhotosEnabled } from './photo-banner';
+import { BookTitle, usePhotosEnabled } from './photo-banner';
 import { T, useColors } from './text';
 import { SectionContext, usePalette, useSection } from './tint';
 
@@ -126,7 +125,7 @@ export function Screen({
               ))}
             </ScrollView>
           ) : (
-            <View style={[padding, { flex: 1 }]}>{children}</View>
+            <Appear style={[padding, { flex: 1 }]}>{children}</Appear>
           )}
           {!!footer && <View style={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: bar ? 10 : insets.bottom + 12 }}>{footer}</View>}
           {bar && <TabBar active={section} />}
@@ -142,7 +141,7 @@ export function Screen({
  * en bas à droite de chaque écran. Il ouvre la conversation ; un appui long
  * lit à voix haute ce que fait la page.
  */
-function VoiceFab({ bottom }: { bottom: number }) {
+export function VoiceFab({ bottom }: { bottom?: number }) {
   const router = useRouter();
   const { settings } = useStore();
   const { section } = useSection();
@@ -162,8 +161,12 @@ function VoiceFab({ bottom }: { bottom: number }) {
       accessibilityLabel="Parler à LIORA"
       accessibilityHint="Ouvre l’assistant. Appui long : lecture de la page."
       hitSlop={8}
-      style={({ pressed }) => [st.fab, { bottom, backgroundColor: palette.btn[1], opacity: pressed ? 0.75 : settings.simple ? 1 : 0.92 }, shadow(0.3)]}>
+      style={({ pressed }) => [bottom === undefined ? {
+        minHeight: 60, borderRadius: 20, flexDirection: 'row', gap: 12, alignItems: 'center', justifyContent: 'center',
+        borderBottomWidth: 3, borderColor: '#0B203A', marginVertical: 14,
+      } : st.fab, { bottom, backgroundColor: palette.btn[1], opacity: pressed ? 0.75 : settings.simple ? 1 : 0.92 }, shadow(0.3)]}>
       <Icon name="mic" size={24} color="#FFFFFF" />
+      {bottom === undefined && <T v="btn" c="#FFFFFF">Parler à Liora</T>}
     </Pressable>
   );
 }
@@ -207,22 +210,17 @@ export function Header({ title, right, back = true, fallback, left }: { title?: 
 }
 
 /**
- * Présentation de la page. Si la rubrique a une photo, elle s'affiche en
- * bandeau avec le titre ; sinon (ou en mode simplifié / contraste renforcé),
- * une grande icône dans la couleur de la rubrique accompagne le titre.
+ * Titre sur papier ou présentation sans décor en mode simplifié et contraste renforcé.
  */
 export function Hero({
-  icon, tint, title, subtitle, center, photo,
+  icon, tint, title, subtitle, center,
 }: {
   icon?: string; tint?: Tint; title: string; subtitle: string; center?: boolean;
-  /** Photo du bandeau. Par défaut, celle de la rubrique. */
-  photo?: ImageSourcePropType;
 }) {
   const { section } = useSection();
   const photosEnabled = usePhotosEnabled();
   const glyph = icon ?? (section ? SECTIONS[section].icon : 'ellipse-outline');
-  const banner = photosEnabled ? (photo ?? sectionPhoto(section)) : undefined;
-  if (banner) return <PhotoBanner photo={banner} title={title} subtitle={subtitle} icon={glyph} tint={tint} />;
+  if (photosEnabled) return <BookTitle title={title} subtitle={subtitle} icon={glyph} tint={tint} />;
   // Sans icône imposée, la rubrique montre son illustration en relief.
   const art = !icon && !tint && section ? section : undefined;
   if (center) {
@@ -247,7 +245,7 @@ export function Hero({
 
 export function Card({ children, style, pad = 18 }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; pad?: number }) {
   const colors = useColors();
-  return <View style={[st.card, shadow(0.08), { padding: pad, backgroundColor: colors.card, borderColor: colors.cardBorder }, style]}>{children}</View>;
+  return <View style={[st.card, shadow(0.12), { padding: pad, backgroundColor: colors.card, borderColor: colors.cardBorder }, style]}>{children}</View>;
 }
 
 export function Divider() {
@@ -287,8 +285,8 @@ const st = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', minHeight: 48, marginBottom: 16, marginHorizontal: -20, paddingHorizontal: 12, paddingBottom: 12, borderBottomLeftRadius: 26, borderBottomRightRadius: 26, borderBottomWidth: 3, borderBottomColor: C.gold },
   backBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 48, paddingLeft: 8, paddingRight: 16, borderRadius: 24, backgroundColor: C.ivory },
   tabMark: { position: 'absolute', top: 0, width: 28, height: 3, borderRadius: 2 },
-  circleBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: C.ivory, alignItems: 'center', justifyContent: 'center' },
-  card: { borderRadius: 20, borderWidth: 1 },
+  circleBtn: { borderBottomWidth: 2, borderColor: C.goldSoft, width: 48, height: 48, borderRadius: 24, backgroundColor: C.ivory, alignItems: 'center', justifyContent: 'center' },
+  card: { borderRadius: 22, borderWidth: 1, borderBottomWidth: 3 },
   fab: { position: 'absolute', right: 14, width: 52, height: 52, borderRadius: 26, borderWidth: 2, borderColor: C.goldSoft, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 26, marginBottom: 10, paddingHorizontal: 4 },
 });

@@ -1,9 +1,9 @@
 /** Couleurs communes à toute l'application. */
 export const C = {
-  title: '#2A2420',
-  text: '#3F3833',
-  muted: '#6E655D',
-  primary: '#2A2420',
+  title: '#11294B',
+  text: '#283951',
+  muted: '#526175',
+  primary: '#11294B',
   bg1: '#FBF7EF',
   card: '#FFFDF9',
   cardBorder: '#EBE2D2',
@@ -11,7 +11,7 @@ export const C = {
   field: '#FFFFFF',
   fieldBorder: '#CFC4B2',
   danger: '#B3261E',
-  ok: '#4F7A54',
+  ok: '#396744',
   okSoft: '#E3ECE0',
   /** Surfaces claires (barre du bas, fenêtres, boutons ronds) : blanc porcelaine. */
   ivory: '#FFFDF9',
@@ -47,7 +47,7 @@ const tone = (base: string): Palette => ({
   soft: mix(base, '#FFFFFF', 0.15),
   ink: mix(base, '#000000', 0.88),
   onBtn: '#FFFFFF',
-  wash: [mix(base, '#FBF7EF', 0.24), mix(base, '#FBF7EF', 0.12), mix(base, '#FBF7EF', 0.06)],
+  wash: [mix(base, '#FBF7EF', 0.08), mix(base, '#FBF7EF', 0.045), mix(base, '#FBF7EF', 0.015)],
 });
 
 /**
@@ -56,9 +56,9 @@ const tone = (base: string): Palette => ({
  * posent sur le même fond ivoire.
  */
 export const TINTS = {
-  bordeaux: tone('#7A5230'), // accueil : bois clair, lumineux
-  green: tone('#4F7A54'), // traitements : vert sauge
-  sky: tone('#3F73A8'), // agenda : bleu doux
+  bordeaux: tone('#15375E'), // accueil : bleu encre
+  green: tone('#396744'), // traitements : vert sauge
+  sky: tone('#305C88'), // agenda : bleu doux
   amber: tone('#96690C'), // humeur : ambre et champagne
   gold: tone('#A8506A'), // journal : rose poudré
   orange: tone('#B8621C'), // nutrition : abricot
@@ -78,9 +78,9 @@ export const TINTS = {
 export type Tint = keyof typeof TINTS;
 
 export const F = {
-  /** Titres : la même police sans empattement que le texte, en gras, pour une lecture facile. */
-  serif: 'Nunito_700Bold',
-  serifSemi: 'Nunito_700Bold',
+  /** Titres : Lora pour les titres du carnet, Nunito pour le texte courant. */
+  serif: 'Lora_700Bold',
+  serifSemi: 'Lora_600SemiBold',
   reg: 'Nunito_400Regular',
   semi: 'Nunito_600SemiBold',
   bold: 'Nunito_700Bold',
